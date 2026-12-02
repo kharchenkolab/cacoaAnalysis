@@ -1,26 +1,51 @@
-# cacoa example notebooks (dev_lm)
+# cacoa example notebooks (lm2)
 
-Example analyses with the model interface of the `dev_lm` branch of [cacoa](https://github.com/kharchenkolab/cacoa):
-model formulas with covariates and grouping terms `(1 | g)`, expression shifts (gsd significance, distance-model
-magnitude), composition (lmCoda), density and expression-shift maps, differential expression, and checks of the model
-(design check, residual sample maps, fit diagnostics, sensitivity to the covariate set, jackknife intervals).
+Full analyses of seven published single-cell data sets with the `lm2` version of
+[cacoa](https://github.com/kharchenkolab/cacoa), each in R and in Python on the same input. The quick starts introduce
+the methods on one small data set; these notebooks run them on complete cohorts and show the questions real designs
+raise: covariates that cannot be adjusted for, paired and nested designs, continuous tested variables, and results that
+depend on the cell graph.
 
-Each folder holds the notebook (`<name>_cacoa.Rmd`), its rendered output (`<name>_cacoa.md` with the figures in
-`<name>_cacoa_files/`) and the scripts that prepare its input (`prepare_*.R`; `prepare_harmony_common.R` is shared). The
-input paths are set in each notebook's `params` and point to the lab server.
+Every notebook follows the same outline:
 
-| folder | data | what the model comparisons show |
-|---|---|---|
-| `alz` | Alzheimer's disease nuclei, 6 AD and 6 control samples | the 10x batch is nested in the condition; exchanging whole batches `(1 | batch)` leaves 20 arrangements and no significant result |
-| `ms` | multiple sclerosis lesions | sequencing batch as a grouping term; lesion stage as a three-level factor (whole-factor test and two contrasts) |
-| `pf` | pulmonary fibrosis (IPF) lungs | age is nearly aliased with the diagnosis; what an age adjustment would rest on |
-| `scc` | squamous cell carcinoma, tumor and normal skin per patient | pairing by patient `(1 | patient)`: relabeling within patients, random intercept, patient as a fixed factor |
-| `natri` | pulmonary fibrosis lungs of two centers (Natri et al. 2024) | `(1 | cohort)`; age adjustment with and without restriction to the common age range; IPF against other ILD |
-| `sle` | lupus PBMC (Perez et al. 2022) | `(1 | cohort)`; flare samples confined to one processing cohort; the SLE effect within each ancestry |
-| `onek1k` | OneK1K PBMC, 200 donors | age as a continuous tested variable per decade, `(1 | pool)`; continuous age against a median split; pool as a random intercept against a fixed factor in differential expression |
+1. **Initialization**: one prepared input (`<ds>_inputs.rds` for R, `<ds>_inputs.h5ad` for Python).
+2. **The model**: the design, what the covariates explain (covariate screen, metadata separation, variance partition,
+   sample maps), and the model that is set.
+3. **Composition**: cluster-based (per cell type) and cluster-free (density map).
+4. **Expression shifts**: cluster-based (per cell type, with the genes behind them) and cluster-free (shift map, gene
+   programs where the Cacoa preprint showed them).
+5. **Differential expression and its function**: pseudobulk limma-voom and gene-set enrichment. DE is read for function;
+   its gene counts follow statistical power, so they are not used to rank the impact of a condition.
+6. **The data set's own question**: the alternative models its design calls for.
+7. **Robustness**: sample influence, fit diagnostics, residual sample maps, sensitivity to the covariate set.
+8. **Summary**.
 
-Package state of the rendered outputs: `scc`, `natri`, `sle`, `onek1k` on commit 7ae483b of `dev_lm`; `alz`, `ms`, `pf`
-on 22ca2bf. The later commit changes two things: the stated smallest p-value of designs with as many samples of each
-compared group (in `alz` the model report prints 0.0011 where the attainable value is 0.0022, as its text says), and
-differential expression with a grouping term, which none of these three uses. The Harmony companion notebooks
-(`*_cacoa_harmony.Rmd`: the same analyses on a Harmony kNN graph of the same cells) were rendered earlier, on a4a2f9f.
+## The notebooks
+
+| data set | data | what it shows | R | Python |
+|---|---|---|---|---|
+| `pf` | Habermann et al. 2020: 12 IPF and 10 control lungs, 89,000 cells | age almost aliased with the diagnosis, and what an age adjustment would rest on; a strong but balanced covariate (processing site); the density map on two cell graphs (Conos and Harmony); gene programs | [md](pf/pf_cacoa.md) | [ipynb](pf/python/pf_cacoa.ipynb), [md](pf/python/pf_cacoa.md) |
+| `scc` | Ji et al. 2020: tumor and normal skin of 10 patients, 17 samples | a paired design `(1 \| patient)`: relabeling within patients, a random intercept, the patient as a fixed factor; tumor-only populations left out of the composition test; the shift map on two graphs; gene programs | [md](scc/scc_cacoa.md) | [ipynb](scc/python/scc_cacoa.ipynb), [md](scc/python/scc_cacoa.md) |
+| `alz` | Grubman et al. 2019: entorhinal cortex, 6 AD and 6 control samples | batches nested within the condition: what the grouping term `(1 \| batch)` leaves to test; gene programs (a heat-shock program raised in AD) | [md](alz/alz_cacoa.md) | [ipynb](alz/python/alz_cacoa.ipynb), [md](alz/python/alz_cacoa.md) |
+| `ms` | Schirmer et al. 2019: MS and control cortex, 21 samples | sequencing batches nested in the diagnosis; covariates confounded with it and the sensitivity of the results to them; lesion stage as a refinement; gene programs | [md](ms/ms_cacoa.md) | [ipynb](ms/python/ms_cacoa.ipynb), [md](ms/python/ms_cacoa.md) |
+| `natri` | Natri et al. 2024: 65 fibrotic and 46 control lungs of two centers, 188,000 cells | the center as a grouping term `(1 \| cohort)`; an age adjustment with and without restriction to the common age range; IPF against the other interstitial lung diseases | [md](natri/natri_cacoa.md) | [ipynb](natri/python/natri_cacoa.ipynb), [md](natri/python/natri_cacoa.md) |
+| `sle` | Perez et al. 2022: 162 lupus patients and 99 healthy donors, 156,000 cells | covariates (age, ancestry) and the processing cohort as a grouping term; flare against managed disease, confined to one processing cohort and therefore not separable from it | [md](sle/sle_cacoa.md) | [ipynb](sle/python/sle_cacoa.ipynb), [md](sle/python/sle_cacoa.md) |
+| `onek1k` | OneK1K: 200 donors, 159,000 PBMCs | age as a continuous tested variable (per decade) with the processing pool as a grouping term; age as a number against a median split; the pool as a random intercept against a fixed factor in DE | [md](onek1k/onek1k_cacoa.md) | [ipynb](onek1k/python/onek1k_cacoa.ipynb), [md](onek1k/python/onek1k_cacoa.md) |
+
+The R notebooks render to GitHub markdown (`<ds>_cacoa.md`, figures in `<ds>_cacoa_files/`); the Python notebooks are
+executed Jupyter notebooks, with a markdown copy and its figures for reading on GitHub.
+
+## Running them
+
+Each folder holds the scripts that build its input from the published data: `prepare_<ds>_inputs.R` writes
+`<ds>_inputs.rds` and `<ds>_inputs.h5ad` (with `write_inputs.R`, shared), from objects that `prepare_<ds>_data.R` and
+`prepare_<ds>_harmony.R` build (with `prepare_harmony_common.R`, shared). Then:
+
+- R: `rmarkdown::render("<ds>_cacoa.Rmd", params = list(inputs = "<ds>_inputs.rds", n.cores = 16, n.permutations = 999))`
+- Python: `python python/make_<ds>.py <ds>_inputs.h5ad <out dir> [n_cores] [n_permutations]` writes the notebook
+  (with `python/nb.py`), which is then executed with Jupyter.
+
+The larger data sets take 15-45 minutes in R and 10-40 minutes in Python on 16 cores; the R `ms` notebook, with its many
+alternative models, takes longer.
+
+Rendered with cacoa `lm2` (commits of 2026-12-01 and 02).

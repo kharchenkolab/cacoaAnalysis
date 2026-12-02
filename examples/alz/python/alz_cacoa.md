@@ -1,0 +1,1321 @@
+# Alzheimer's disease: entorhinal cortex of patients and controls (Grubman et al. 2019)
+
+Grubman et al. (2019, Nature Neuroscience) profiled nuclei from the entorhinal cortex of 6 Alzheimer's disease (AD) patients and
+6 controls (snRNA-seq, 10x): about 10,000 shallow nuclei (500-1,200 UMIs), dominated by oligodendrocytes. The nuclei of two
+patients of the same condition were pooled in each 10x run, so the six **batches are nested in the condition**. The R version of
+this notebook (`alz_cacoa.Rmd`) runs the same analyses on the same input.
+
+What this notebook shows beyond the quick start:
+
+- a **batch nested in the condition**: it cannot be adjusted for, and the notebook shows what treating the batch as the unit of
+  the test (`(1 | batch)`) does to the p-values;
+- technical covariates that differ between the arms, and what adjusting for them does;
+- gene programs of the expression-shift map, as in the Cacoa preprint;
+- differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.
+
+
+```python
+import anndata
+import pandas as pd
+from cacoa import tl, pl
+N_CORES, N_PERM = 16, 999
+```
+
+## Initialization
+
+`prepare_alz_inputs.R` builds the input from the preprint's Conos object: raw counts in `X`, the sample and cell type in `obs`,
+the Conos embedding and graph in `obsm["X_umap"]` and `obsp["connectivities"]`, and the sample table in `uns["sample_meta"]`
+(per patient the condition, the sex, the 10x batch and four technical summaries of its nuclei).
+
+
+```python
+adata = anndata.read_h5ad("alz_inputs.h5ad")
+meta = adata.uns["sample_meta"]
+meta["condition"] = pd.Categorical(meta["condition"], ["Control", "AD"])   # Control first: the reference and the colors
+adata.obs["condition"] = pd.Categorical(adata.obs["sample"].map(meta["condition"]).astype(str), ["Control", "AD"])
+meta
+```
+
+
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>condition</th>
+      <th>sex</th>
+      <th>batch</th>
+      <th>n.cells</th>
+      <th>median.umi</th>
+      <th>median.genes</th>
+      <th>median.pct.mt</th>
+    </tr>
+    <tr>
+      <th>sample</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>AD1</th>
+      <td>AD</td>
+      <td>Male</td>
+      <td>AD1_AD2</td>
+      <td>1554</td>
+      <td>542.0</td>
+      <td>434.0</td>
+      <td>0.910954</td>
+    </tr>
+    <tr>
+      <th>AD2</th>
+      <td>AD</td>
+      <td>Male</td>
+      <td>AD1_AD2</td>
+      <td>1426</td>
+      <td>688.5</td>
+      <td>528.0</td>
+      <td>0.919329</td>
+    </tr>
+    <tr>
+      <th>AD3</th>
+      <td>AD</td>
+      <td>Female</td>
+      <td>AD3_AD4</td>
+      <td>1243</td>
+      <td>1038.0</td>
+      <td>716.0</td>
+      <td>0.118765</td>
+    </tr>
+    <tr>
+      <th>AD4</th>
+      <td>AD</td>
+      <td>Female</td>
+      <td>AD3_AD4</td>
+      <td>1342</td>
+      <td>1036.0</td>
+      <td>716.0</td>
+      <td>0.120519</td>
+    </tr>
+    <tr>
+      <th>AD5</th>
+      <td>AD</td>
+      <td>Male</td>
+      <td>AD5_AD6</td>
+      <td>484</td>
+      <td>732.5</td>
+      <td>537.5</td>
+      <td>0.837879</td>
+    </tr>
+    <tr>
+      <th>AD6</th>
+      <td>AD</td>
+      <td>Male</td>
+      <td>AD5_AD6</td>
+      <td>439</td>
+      <td>675.0</td>
+      <td>492.0</td>
+      <td>0.923483</td>
+    </tr>
+    <tr>
+      <th>Ct1</th>
+      <td>Control</td>
+      <td>Female</td>
+      <td>Ct1_Ct2</td>
+      <td>750</td>
+      <td>623.5</td>
+      <td>453.0</td>
+      <td>0.296297</td>
+    </tr>
+    <tr>
+      <th>Ct2</th>
+      <td>Control</td>
+      <td>Female</td>
+      <td>Ct1_Ct2</td>
+      <td>305</td>
+      <td>598.0</td>
+      <td>449.0</td>
+      <td>0.439883</td>
+    </tr>
+    <tr>
+      <th>Ct3</th>
+      <td>Control</td>
+      <td>Male</td>
+      <td>Ct3_Ct4</td>
+      <td>1964</td>
+      <td>1234.5</td>
+      <td>824.0</td>
+      <td>0.056243</td>
+    </tr>
+    <tr>
+      <th>Ct4</th>
+      <td>Control</td>
+      <td>Male</td>
+      <td>Ct3_Ct4</td>
+      <td>1006</td>
+      <td>1151.5</td>
+      <td>757.5</td>
+      <td>0.147023</td>
+    </tr>
+    <tr>
+      <th>Ct5</th>
+      <td>Control</td>
+      <td>Male</td>
+      <td>Ct5_Ct6</td>
+      <td>1191</td>
+      <td>1063.0</td>
+      <td>753.0</td>
+      <td>0.099404</td>
+    </tr>
+    <tr>
+      <th>Ct6</th>
+      <td>Control</td>
+      <td>Male</td>
+      <td>Ct5_Ct6</td>
+      <td>1066</td>
+      <td>851.0</td>
+      <td>605.0</td>
+      <td>0.312990</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+
+
+
+```python
+pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition"]);
+```
+
+
+    
+![png](alz_cacoa_files/output_4_0.png)
+    
+
+
+The oligodendrocytes show a condition structure on the embedding, and the AD nuclei of the OPCs sit on one side of their
+cluster; the other cell types mix.
+
+## The model
+
+### The design
+
+The associations between the covariates (the tested one framed) and their balance between the two arms; `batch` is named
+explicitly:
+
+
+```python
+design_covs = ["batch", "sex", "n.cells", "median.umi", "median.genes", "median.pct.mt"]
+pl.design_associations(meta, covariates=["condition"] + design_covs, test="condition");
+```
+
+
+    
+![png](alz_cacoa_files/output_7_0.png)
+    
+
+
+
+```python
+pl.design_balance(meta, "condition", covariates=design_covs);
+```
+
+
+    
+![png](alz_cacoa_files/output_8_0.png)
+    
+
+
+Each batch holds one condition, so a batch effect cannot be told from the disease effect, and the technical summaries are
+nearly batch-level quantities, tied to the condition too.
+
+### What the covariates explain
+
+
+```python
+covariates = ["condition", "sex", "n.cells", "median.umi", "median.genes", "median.pct.mt"]
+screen = tl.screen_covariates(adata, covariates=covariates, sample_meta=meta, seed=1)
+pl.covariate_screen(screen);
+```
+
+
+    
+![png](alz_cacoa_files/output_10_0.png)
+    
+
+
+
+```python
+pl.covariate_summary(screen, mode="marginal");
+```
+
+
+    
+![png](alz_cacoa_files/output_11_0.png)
+    
+
+
+Alone (rings), the condition is associated with the four glial types and the mitochondrial fraction with all five tested
+types. Adjusted for each other, with twelve samples, no covariate is significant in OPCs, astrocytes or oligodendrocytes: the
+condition and the batch-level technical summaries cannot be told apart (in microglia and neurons the partial test falls back to
+the marginal one).
+
+
+```python
+parts = tl.variance_partition(adata, ["condition", "median.pct.mt", "sex"], sample_meta=meta)
+pl.variance_partition(parts);
+```
+
+
+    
+![png](alz_cacoa_files/output_13_0.png)
+    
+
+
+The sample maps (MDS of the sample distances), over all cell types and for the composition, the batch as the shape:
+
+
+```python
+D = tl.sample_space(adata, "expression", sample_meta=meta)
+pl.sample_map(D, meta, color_by="condition", shape_by="batch", title="all cell types");
+```
+
+
+    
+![png](alz_cacoa_files/output_15_0.png)
+    
+
+
+
+```python
+pl.sample_map(D, meta, color_by="median.pct.mt", shape_by="sex", title="all cell types");
+```
+
+
+    
+![png](alz_cacoa_files/output_16_0.png)
+    
+
+
+
+```python
+Dc = tl.sample_space(adata, "composition", sample_meta=meta)
+pl.sample_map(Dc, meta, color_by="condition", shape_by="batch", title="composition");
+```
+
+
+    
+![png](alz_cacoa_files/output_17_0.png)
+    
+
+
+The two samples of a batch are neighbors, and the batch explains more of the distances than the condition: sample and batch
+effects cannot be told apart in this design.
+
+Metadata separation: every usable column of the sample table against the expression distances combined over all cell types.
+
+
+```python
+sep = tl.screen_covariates(adata, sample_meta=meta, seed=1)
+pl.metadata_separation(sep);
+```
+
+
+    
+![png](alz_cacoa_files/output_19_0.png)
+    
+
+
+### Setting the model
+
+The model contains the condition only; the reference level is `Control`. With 6 + 6 samples all 924 relabelings are enumerated.
+
+
+```python
+model = tl.set_model(adata, "~ condition", "condition", sample_meta=meta)
+model
+```
+
+
+
+
+    Model: ~ condition
+    Test: condition: AD vs Control  (reference 'Control': first level of the category order; to change: test = "condition: Control vs AD")
+           unadjusted; permutations: block (924 distinct); 12 of 12 samples can change their value; smallest p-value 0.0022
+           shift > 0: AD samples differ from Control samples in a common direction, beyond within-group variability
+    Samples: 12 used.   Issues: 1 warning
+      warning: only 924 distinct permutations; the smallest attainable p-value is 0.00216 -> fewer strata (grouping terms), or more samples
+
+
+
+## Composition
+
+### Cluster-based
+
+
+```python
+comp = tl.composition(adata, model, n_randomizations=N_PERM)
+pl.composition(comp);
+```
+
+
+    
+![png](alz_cacoa_files/output_23_0.png)
+    
+
+
+AD samples have more oligodendrocytes and fewer OPCs (adjusted p 0.026 for both); the astrocyte loading is negative but not
+significant.
+
+
+```python
+pl.contrast_tree(comp);
+```
+
+
+    
+![png](alz_cacoa_files/output_25_0.png)
+    
+
+
+
+```python
+pl.predicted_composition(comp);
+```
+
+
+    
+![png](alz_cacoa_files/output_26_0.png)
+    
+
+
+### Cluster-free
+
+The density map in diffusion neighborhoods of the cell graph:
+
+
+```python
+dm = tl.density_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
+pl.density_map(adata, dm);
+```
+
+
+    
+![png](alz_cacoa_files/output_28_0.png)
+    
+
+
+## Expression shifts
+
+### Cluster-based
+
+The size of each cell type's shift from the distance model, its significance from gsd; the margin counts the genes changed at a
+gene-level FDR of 10 %.
+
+
+```python
+gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
+sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
+pl.expression_shifts(sh, gsd=gs);
+```
+
+
+    
+![png](alz_cacoa_files/output_30_0.png)
+    
+
+
+The genes behind the shifts of the cell types that change most:
+
+Five of the six cell types shift significantly; the astrocytes, oligodendrocytes and OPCs most, the neurons within the noise
+band. `endo` has too few samples with 10 nuclei for a size.
+
+
+```python
+pl.shift_genes(gs);
+```
+
+
+    
+![png](alz_cacoa_files/output_33_0.png)
+    
+
+
+The dispersion change (`effect="var"`) and the oligodendrocytes in detail:
+
+
+```python
+pl.expression_shifts(sh, effect="var");
+```
+
+
+    
+![png](alz_cacoa_files/output_35_0.png)
+    
+
+
+
+```python
+pl.shift_detail(sh, "oligo", meta);
+```
+
+
+    
+![png](alz_cacoa_files/output_36_0.png)
+    
+
+
+Only the oligodendrocytes are significantly more heterogeneous in AD, and the detail shows why: the AD samples form two
+groups, `AD3`/`AD4` (the female batch with control-like technical metrics) and the other four.
+
+### Cluster-free
+
+`keep_genes=True` keeps the per-gene evidence of the map, for the gene programs below.
+
+
+```python
+sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
+pl.shift_map(adata, sm);
+```
+
+
+    
+![png](alz_cacoa_files/output_39_0.png)
+    
+
+
+Per cell type, the group test of each map:
+
+
+```python
+pl.map_summary_plot(adata, dm);
+pl.map_summary_plot(adata, sm);
+```
+
+
+    
+![png](alz_cacoa_files/output_41_0.png)
+    
+
+
+
+    
+![png](alz_cacoa_files/output_41_1.png)
+    
+
+
+#### Gene programs
+
+Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
+changes over the nuclei (descriptive: found and described on the same data).
+
+
+```python
+programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000, n_programs=15)
+pl.program_scores(adata, programs);
+```
+
+
+    
+![png](alz_cacoa_files/output_43_0.png)
+    
+
+
+
+```python
+programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).groupby("program").head(8)
+```
+
+
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>gene</th>
+      <th>program</th>
+      <th>cell_frac</th>
+      <th>mean_abs_z</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>20</th>
+      <td>MYO9B</td>
+      <td>P1</td>
+      <td>0.868568</td>
+      <td>3.668367</td>
+    </tr>
+    <tr>
+      <th>23</th>
+      <td>HSP90AB1</td>
+      <td>P1</td>
+      <td>0.857202</td>
+      <td>3.590197</td>
+    </tr>
+    <tr>
+      <th>25</th>
+      <td>SLC38A2</td>
+      <td>P1</td>
+      <td>0.854515</td>
+      <td>3.699375</td>
+    </tr>
+    <tr>
+      <th>26</th>
+      <td>PTGES3</td>
+      <td>P1</td>
+      <td>0.852449</td>
+      <td>3.425880</td>
+    </tr>
+    <tr>
+      <th>36</th>
+      <td>ERBB2IP</td>
+      <td>P1</td>
+      <td>0.818454</td>
+      <td>3.541224</td>
+    </tr>
+    <tr>
+      <th>...</th>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+    </tr>
+    <tr>
+      <th>160</th>
+      <td>AC012593.1</td>
+      <td>P9</td>
+      <td>0.634015</td>
+      <td>2.645875</td>
+    </tr>
+    <tr>
+      <th>190</th>
+      <td>SNHG25</td>
+      <td>P9</td>
+      <td>0.611697</td>
+      <td>2.403602</td>
+    </tr>
+    <tr>
+      <th>208</th>
+      <td>KLC1</td>
+      <td>P9</td>
+      <td>0.598677</td>
+      <td>2.394839</td>
+    </tr>
+    <tr>
+      <th>215</th>
+      <td>MAGI1</td>
+      <td>P9</td>
+      <td>0.594441</td>
+      <td>2.522519</td>
+    </tr>
+    <tr>
+      <th>224</th>
+      <td>ITPR2</td>
+      <td>P9</td>
+      <td>0.589791</td>
+      <td>2.589464</td>
+    </tr>
+  </tbody>
+</table>
+<p>117 rows × 4 columns</p>
+</div>
+
+
+
+As in R, 15 programs (`n_programs`; None chooses the number by the silhouette). The split-sample test finds programs on a
+random half of the samples and tests each one on the other half; with three against three samples, the group-level test cannot
+go below 0.1:
+
+
+```python
+split = tl.gene_program_split_test(adata, model, n_programs=8, n_cores=N_CORES, scale=sm.scale if sm.scale is not None else 0.05)
+split.summary
+```
+
+
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>n_genes</th>
+      <th>n_cells_tested</th>
+      <th>called</th>
+      <th>median_z</th>
+      <th>group_p_min</th>
+    </tr>
+    <tr>
+      <th>program</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>P1</th>
+      <td>57</td>
+      <td>4803</td>
+      <td>0.000000</td>
+      <td>1.966885</td>
+      <td>0.1</td>
+    </tr>
+    <tr>
+      <th>P2</th>
+      <td>152</td>
+      <td>4803</td>
+      <td>0.026234</td>
+      <td>1.929199</td>
+      <td>0.1</td>
+    </tr>
+    <tr>
+      <th>P3</th>
+      <td>78</td>
+      <td>4803</td>
+      <td>0.014158</td>
+      <td>1.738951</td>
+      <td>0.1</td>
+    </tr>
+    <tr>
+      <th>P4</th>
+      <td>183</td>
+      <td>4803</td>
+      <td>0.000416</td>
+      <td>1.423391</td>
+      <td>0.1</td>
+    </tr>
+    <tr>
+      <th>P5</th>
+      <td>157</td>
+      <td>4803</td>
+      <td>0.059963</td>
+      <td>1.732759</td>
+      <td>0.1</td>
+    </tr>
+    <tr>
+      <th>P6</th>
+      <td>90</td>
+      <td>4803</td>
+      <td>0.000000</td>
+      <td>1.353332</td>
+      <td>0.1</td>
+    </tr>
+    <tr>
+      <th>P7</th>
+      <td>255</td>
+      <td>4803</td>
+      <td>0.252759</td>
+      <td>1.956391</td>
+      <td>0.1</td>
+    </tr>
+    <tr>
+      <th>P8</th>
+      <td>28</td>
+      <td>4803</td>
+      <td>0.000000</td>
+      <td>0.533710</td>
+      <td>0.1</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+
+
+## Differential expression and its function
+
+Pseudobulk limma-voom on the same model (positive: higher in AD). The nuclei are shallow, so genes are kept when detected in at
+least 1 % of the nuclei of a cell type.
+
+
+```python
+de = tl.de_per_cell_type(adata, model, method="limma-voom", min_cell_count=5, min_cell_frac=0.01)
+de.results["astro"].head(10)
+```
+
+
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Gene</th>
+      <th>log2FoldChange</th>
+      <th>AveExpr</th>
+      <th>stat</th>
+      <th>pvalue</th>
+      <th>padj</th>
+      <th>Z</th>
+      <th>Za</th>
+      <th>CellFrac</th>
+      <th>SampleFrac</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>RP11-403A3.3</td>
+      <td>4.834744</td>
+      <td>4.395743</td>
+      <td>9.268501</td>
+      <td>1.810152e-09</td>
+      <td>0.000018</td>
+      <td>6.013987</td>
+      <td>4.284389</td>
+      <td>0.027451</td>
+      <td>0.750000</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>NRXN1</td>
+      <td>-2.257948</td>
+      <td>11.241149</td>
+      <td>-8.452026</td>
+      <td>1.027157e-08</td>
+      <td>0.000052</td>
+      <td>-5.726183</td>
+      <td>-4.046498</td>
+      <td>0.887745</td>
+      <td>1.000000</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>NKAIN3</td>
+      <td>-2.161236</td>
+      <td>10.139532</td>
+      <td>-8.249439</td>
+      <td>1.601868e-08</td>
+      <td>0.000054</td>
+      <td>-5.650280</td>
+      <td>-4.037376</td>
+      <td>0.784314</td>
+      <td>1.000000</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>GFAP</td>
+      <td>1.969105</td>
+      <td>10.344374</td>
+      <td>8.007867</td>
+      <td>2.740665e-08</td>
+      <td>0.000069</td>
+      <td>5.557245</td>
+      <td>3.978473</td>
+      <td>0.515686</td>
+      <td>1.000000</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>ARHGAP24</td>
+      <td>-2.674634</td>
+      <td>7.755806</td>
+      <td>-7.791957</td>
+      <td>4.458218e-08</td>
+      <td>0.000076</td>
+      <td>-5.471667</td>
+      <td>-3.958063</td>
+      <td>0.384804</td>
+      <td>1.000000</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>SLC6A1-AS1</td>
+      <td>-4.160069</td>
+      <td>6.495990</td>
+      <td>-7.789954</td>
+      <td>4.478511e-08</td>
+      <td>0.000076</td>
+      <td>-5.470862</td>
+      <td>-3.958063</td>
+      <td>0.374020</td>
+      <td>0.833333</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>RNF219-AS1</td>
+      <td>-2.090388</td>
+      <td>9.990226</td>
+      <td>-7.216567</td>
+      <td>1.679959e-07</td>
+      <td>0.000208</td>
+      <td>-5.231658</td>
+      <td>-3.709056</td>
+      <td>0.796078</td>
+      <td>1.000000</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>C1orf61</td>
+      <td>-1.798495</td>
+      <td>9.395244</td>
+      <td>-7.164454</td>
+      <td>1.898459e-07</td>
+      <td>0.000208</td>
+      <td>-5.209015</td>
+      <td>-3.709056</td>
+      <td>0.681373</td>
+      <td>1.000000</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>ARHGEF3</td>
+      <td>2.074158</td>
+      <td>6.528365</td>
+      <td>7.148574</td>
+      <td>1.970664e-07</td>
+      <td>0.000208</td>
+      <td>5.202084</td>
+      <td>3.709056</td>
+      <td>0.089216</td>
+      <td>1.000000</td>
+    </tr>
+    <tr>
+      <th>9</th>
+      <td>RP11-275H4.1</td>
+      <td>-4.088468</td>
+      <td>4.773372</td>
+      <td>-7.118014</td>
+      <td>2.117625e-07</td>
+      <td>0.000208</td>
+      <td>-5.188704</td>
+      <td>-3.709056</td>
+      <td>0.142157</td>
+      <td>0.500000</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+
+
+
+```python
+pl.de_counts(de);
+```
+
+
+    
+![png](alz_cacoa_files/output_49_0.png)
+    
+
+
+
+```python
+pl.volcano(de, "astro");
+```
+
+
+    
+![png](alz_cacoa_files/output_50_0.png)
+    
+
+
+Up in AD astrocytes: the reactive-astrocyte markers `GFAP`, `NEAT1` and `ITGB4`.
+
+Gene-set enrichment: GSEA of the GO biological processes (MSigDB, downloaded once) on the genes ranked by their signed DE
+z-score (red: up in AD).
+
+
+```python
+enr = tl.enrichment(de, "GO:BP", method="gsea")
+pl.enrichment(enr);
+```
+
+
+    
+![png](alz_cacoa_files/output_53_0.png)
+    
+
+
+
+```python
+enr.results["astro"].head(15)[["term", "size", "NES", "padj"]]
+```
+
+
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>term</th>
+      <th>size</th>
+      <th>NES</th>
+      <th>padj</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>GOBP_SYNAPTIC_SIGNALING</td>
+      <td>457</td>
+      <td>-1.417504</td>
+      <td>0.605967</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>GOBP_PATTERN_SPECIFICATION_PROCESS</td>
+      <td>198</td>
+      <td>-1.666794</td>
+      <td>0.383509</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>GOBP_NEURON_PROJECTION_GUIDANCE</td>
+      <td>134</td>
+      <td>-1.636805</td>
+      <td>0.343574</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>GOBP_SYNAPSE_ASSEMBLY</td>
+      <td>130</td>
+      <td>-1.708424</td>
+      <td>0.394294</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>GOBP_CENTRAL_NERVOUS_SYSTEM_NEURON_DIFFERENTIA...</td>
+      <td>103</td>
+      <td>-1.713882</td>
+      <td>0.414190</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>GOBP_KIDNEY_MORPHOGENESIS</td>
+      <td>47</td>
+      <td>-1.730787</td>
+      <td>0.438798</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>GOBP_L_AMINO_ACID_CATABOLIC_PROCESS</td>
+      <td>37</td>
+      <td>-2.021998</td>
+      <td>0.000355</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>GOBP_POSITIVE_REGULATION_OF_SYNAPSE_ASSEMBLY</td>
+      <td>37</td>
+      <td>-1.904404</td>
+      <td>0.137335</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>GOBP_POSITIVE_REGULATION_OF_CELL_JUNCTION_ASSE...</td>
+      <td>63</td>
+      <td>-1.690914</td>
+      <td>0.380313</td>
+    </tr>
+    <tr>
+      <th>9</th>
+      <td>GOBP_GLUTAMATE_RECEPTOR_SIGNALING_PATHWAY</td>
+      <td>43</td>
+      <td>-1.974518</td>
+      <td>0.024502</td>
+    </tr>
+    <tr>
+      <th>10</th>
+      <td>GOBP_NEPHRON_MORPHOGENESIS</td>
+      <td>39</td>
+      <td>-1.830385</td>
+      <td>0.327920</td>
+    </tr>
+    <tr>
+      <th>11</th>
+      <td>GOBP_EXCITATORY_CHEMICAL_SYNAPTIC_TRANSMISSION</td>
+      <td>10</td>
+      <td>-1.925983</td>
+      <td>0.103690</td>
+    </tr>
+    <tr>
+      <th>12</th>
+      <td>GOBP_GLUTAMINE_FAMILY_AMINO_ACID_CATABOLIC_PRO...</td>
+      <td>16</td>
+      <td>-2.017167</td>
+      <td>0.000237</td>
+    </tr>
+    <tr>
+      <th>13</th>
+      <td>GOBP_VOCALIZATION_BEHAVIOR</td>
+      <td>16</td>
+      <td>-2.024461</td>
+      <td>0.000710</td>
+    </tr>
+    <tr>
+      <th>14</th>
+      <td>GOBP_POSITIVE_REGULATION_OF_LIPID_STORAGE</td>
+      <td>12</td>
+      <td>2.028747</td>
+      <td>0.028955</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+
+
+## The 10x batches
+
+The grouping term `(1 | batch)` exchanges the condition between whole batches instead of samples. The estimates do not change;
+the number of independent units does (20 arrangements of six batches, smallest attainable p-value 0.1 with the mirror ties).
+
+
+```python
+model_b = tl.set_model(adata, "~ condition + (1 | batch)", "condition", sample_meta=meta)
+gs_b = tl.expression_shifts(adata, model_b, n_permutations=N_PERM)
+sh_b = tl.expression_shifts(adata, model_b, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
+comp_b = tl.composition(adata, model_b, n_randomizations=N_PERM)
+print("samples as units"); pl.expression_shifts(sh, gsd=gs);
+print("batches as units"); pl.expression_shifts(sh_b, gsd=gs_b);
+```
+
+    samples as units
+
+
+
+    
+![png](alz_cacoa_files/output_56_1.png)
+    
+
+
+    batches as units
+
+
+
+    
+![png](alz_cacoa_files/output_56_3.png)
+    
+
+
+
+```python
+print("samples as units"); pl.composition(comp, center="none");
+print("batches as units"); pl.composition(comp_b, center="none");
+```
+
+    samples as units
+
+
+
+    
+![png](alz_cacoa_files/output_57_1.png)
+    
+
+
+    batches as units
+
+
+
+    
+![png](alz_cacoa_files/output_57_3.png)
+    
+
+
+Is the batch a unit? The sample distances left after the condition is removed, colored by the batch and the mitochondrial
+fraction:
+
+
+```python
+D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
+for col in ["batch", "median.pct.mt"]:
+    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])
+```
+
+
+    
+![png](alz_cacoa_files/output_59_0.png)
+    
+
+
+
+    
+![png](alz_cacoa_files/output_59_1.png)
+    
+
+
+It is: the two samples of a batch lie together after the condition is removed, so the 12 samples are not 12 independent
+observations, and the batch-level test has too few arrangements to be significant. The rest of the notebook keeps the per-sample
+model; its p-values should be read with this in mind.
+
+## Robustness
+
+How much each sample moves each shift when it is left out:
+
+
+```python
+pl.sample_influence(sh, meta);
+```
+
+
+    
+![png](alz_cacoa_files/output_62_0.png)
+    
+
+
+The fit diagnostics for the shifts and the composition:
+
+
+```python
+pl.fit_diagnostics(sh, meta);
+```
+
+
+    
+![png](alz_cacoa_files/output_64_0.png)
+    
+
+
+
+```python
+pl.fit_diagnostics(comp, meta);
+```
+
+
+    
+![png](alz_cacoa_files/output_65_0.png)
+    
+
+
+The shifts refitted with the technical summaries added one at a time and together:
+
+
+```python
+models = {"current": model.formula, "plus median.pct.mt": "~ condition + median.pct.mt", "plus median.umi": "~ condition + median.umi",
+          "plus median.genes": "~ condition + median.genes", "all three": "~ condition + median.pct.mt + median.umi + median.genes"}
+sens = tl.check_sensitivity(adata, model, formulas=models, n_permutations=N_PERM, current=sh, current_gsd=gs)
+pl.sensitivity(sens);
+```
+
+
+    
+![png](alz_cacoa_files/output_67_0.png)
+    
+
+
+The four glial types stay significant in all five models, and adjusting for the mitochondrial fraction makes their shifts
+larger rather than smaller; the small neuron shift loses significance.
+
+
+```python
+csens = tl.check_composition_sensitivity(adata, model, formulas={k: models[k] for k in ["current", "plus median.pct.mt", "plus median.umi"]},
+                                         n_permutations=N_PERM, current=comp)
+pl.sensitivity(csens);
+```
+
+
+    
+![png](alz_cacoa_files/output_69_0.png)
+    
+
+
+## Summary
+
+- AD against control shifts the expression of the glia most (astrocytes, oligodendrocytes, OPCs, then the microglia); the
+  composition moves toward oligodendrocytes and away from OPCs, and the density map finds the same without the annotation.
+- The AD oligodendrocytes are more heterogeneous, and the heterogeneity is the batch structure.
+- The batch is nested in the condition and the technical summaries are batch-level quantities. Adjusting for the summaries does
+  not remove the glial shifts, but with the batch as the unit nothing is significant: a batch effect confounded with the disease
+  cannot be excluded from these data.
+
+
+```python
+import importlib.metadata as im
+{m: im.version(m) for m in ["cacoa", "numpy", "pandas", "scipy", "anndata"]}
+```
+
+
+
+
+    {'cacoa': '0.0.1',
+     'numpy': '2.5.5',
+     'pandas': '3.1.1',
+     'scipy': '1.18.1',
+     'anndata': '0.13.4'}
+
+
