@@ -10,22 +10,24 @@ What this notebook shows beyond the quick start:
 - a **continuous tested variable**: age, tested as a slope and reported per decade (the age divided by 10; R uses
   `numeric.step = 10`);
 - a **grouping term** for the processing pool, `(1 | pool)`: age is compared only among donors processed together;
-- what is lost when the age is cut into two groups, and what a pool costs when it is fitted as a factor;
-- a large cohort with small effects.
+- how to find what structures the samples when the sample map shows groups that the tested variable does not explain (here:
+  the processing pools, through sequencing depth);
+- what is lost when age is cut into two groups, and what a pool costs when it is fitted as a factor.
 
 
 ```python
 import anndata
+import matplotlib.pyplot as plt
 import pandas as pd
 from cacoa import tl, pl
-N_CORES, N_PERM = 16, 999
+N_CORES, N_PERM = 4, 999
 ```
 
 ## Initialization
 
 `prepare_onek1k_inputs.R` builds the input from a Harmony-aligned Seurat object of the 200 donors: raw counts in `X`, the donor and
 cell type in `obs`, the UMAP and kNN graph in `obsm["X_umap"]` and `obsp["connectivities"]`, and the donor table in
-`uns["sample_meta"]`. The tested variable is the age in decades.
+`uns["sample_meta"]` (age, sex, pool and its number, cell numbers, and the median UMI and gene counts per cell of each donor).
 
 
 ```python
@@ -34,23 +36,6 @@ meta = adata.uns["sample_meta"]
 meta["age_decades"] = meta["age"] / 10
 meta["sex"] = pd.Categorical(meta["sex"].astype(str), categories=["female", "male"], ordered=True)   # R's level order: the same colors
 adata.obs["age"] = adata.obs["sample"].map(meta["age"]).astype(float).to_numpy()
-adata
-```
-
-
-
-
-    AnnData object with n_obs × n_vars = 158866 × 21603
-        obs: 'sample', 'cell_type', 'age'
-        uns: 'sample_meta', 'source'
-        obsm: 'X_umap'
-        obsp: 'connectivities'
-        layers: None (.X)
-
-
-
-
-```python
 meta.head()
 ```
 
@@ -81,10 +66,14 @@ meta.head()
       <th>n.cells</th>
       <th>n.cells.all</th>
       <th>pool.number</th>
+      <th>median.umi</th>
+      <th>median.genes</th>
       <th>age_decades</th>
     </tr>
     <tr>
       <th>sample</th>
+      <th></th>
+      <th></th>
       <th></th>
       <th></th>
       <th></th>
@@ -103,6 +92,8 @@ meta.head()
       <td>800</td>
       <td>1633</td>
       <td>13</td>
+      <td>3872.5</td>
+      <td>1040.5</td>
       <td>5.8</td>
     </tr>
     <tr>
@@ -113,6 +104,8 @@ meta.head()
       <td>800</td>
       <td>1401</td>
       <td>41</td>
+      <td>1868.5</td>
+      <td>598.0</td>
       <td>7.1</td>
     </tr>
     <tr>
@@ -123,6 +116,8 @@ meta.head()
       <td>799</td>
       <td>1194</td>
       <td>17</td>
+      <td>4148.0</td>
+      <td>1199.0</td>
       <td>7.0</td>
     </tr>
     <tr>
@@ -133,6 +128,8 @@ meta.head()
       <td>799</td>
       <td>1468</td>
       <td>17</td>
+      <td>4499.0</td>
+      <td>1259.0</td>
       <td>5.9</td>
     </tr>
     <tr>
@@ -143,6 +140,8 @@ meta.head()
       <td>799</td>
       <td>945</td>
       <td>18</td>
+      <td>3210.0</td>
+      <td>949.0</td>
       <td>7.5</td>
     </tr>
   </tbody>
@@ -153,22 +152,38 @@ meta.head()
 
 
 ```python
-pl.embeddings(adata, ["cell_type", "age"], titles=["cell type", "age"]);
+pl.embeddings(adata, ["cell_type", "age"], titles=["cell type", "donor age"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_5_0.png)
+![png](onek1k_cacoa_files/output_4_0.png)
     
 
+
+Cells of young and old donors overlap in most populations; the naive CD8 T cells come mostly from younger donors.
 
 ## The model
 
 ### The design
 
+Here we test the dependency on *age*, a continuous variable. Its association with the other columns of the donor table:
+
 
 ```python
-pl.design_associations(meta, covariates=["age", "sex", "n.cells", "n.cells.all"], test="age");
+covs = ["age", "sex", "n.cells.all", "pool.number", "median.umi", "median.genes"]
+pl.design_associations(meta, covariates=covs, test="age");
+```
+
+
+    
+![png](onek1k_cacoa_files/output_6_0.png)
+    
+
+
+
+```python
+pl.design_balance(meta, "age", covariates=covs[1:]);
 ```
 
 
@@ -177,31 +192,23 @@ pl.design_associations(meta, covariates=["age", "sex", "n.cells", "n.cells.all"]
     
 
 
-
-```python
-pl.design_balance(meta, "age", covariates=["sex", "n.cells", "n.cells.all"]);
-```
-
-
-    
-![png](onek1k_cacoa_files/output_8_0.png)
-    
-
-
-Age and sex are not associated (the donors were drawn evenly over both), nor are the cell numbers. The pool has 70 levels for
-200 donors; it enters the model as a grouping term.
+Age is balanced against sex and the cell numbers by the sampling of the donors. It is associated with the pool number: older
+donors were processed in earlier pools. The pool number is in turn associated with the sequencing depth. The pool itself (70
+levels for 200 donors) enters the model as a grouping term.
 
 ### What the covariates explain
 
+The covariate screen tests each column against the between-donor distances of each cell type, alone and next to the others:
+
 
 ```python
-screen = tl.screen_covariates(adata, covariates=["age", "sex", "n.cells", "n.cells.all"], sample_meta=meta, seed=1)
+screen = tl.screen_covariates(adata, covariates=["age", "sex", "median.umi", "pool.number", "n.cells.all"], sample_meta=meta, seed=1)
 pl.covariate_screen(screen);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_10_0.png)
+![png](onek1k_cacoa_files/output_9_0.png)
     
 
 
@@ -212,42 +219,53 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](onek1k_cacoa_files/output_11_0.png)
+![png](onek1k_cacoa_files/output_10_0.png)
     
 
 
 
 ```python
-parts = tl.variance_partition(adata, ["age", "sex"], sample_meta=meta)
+parts = tl.variance_partition(adata, ["age", "sex", "median.umi"], sample_meta=meta)
 pl.variance_partition(parts);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_12_0.png)
+![png](onek1k_cacoa_files/output_11_0.png)
     
 
 
-The sample maps: the donors in two dimensions, for the naive CD8 T cells, all cell types together and the composition.
+The sample maps place the donors by the distances between their profiles: of the naive CD8 T cells, of all cell types together,
+and of the composition.
 
 
 ```python
 D8 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="CD8 Naive")
-pl.sample_map(D8, meta, color_by="age", shape_by="sex", title="CD8 Naive");
+D = tl.sample_space(adata, "expression", sample_meta=meta)
+Dc = tl.sample_space(adata, "composition", sample_meta=meta)
+fig, axs = plt.subplots(1, 3, figsize=(17, 4.6))
+pl.sample_map(D8, meta, color_by="age", shape_by="sex", title="CD8 Naive", ax=axs[0], show=False)
+pl.sample_map(D, meta, color_by="age", shape_by="sex", title="expression, all cell types", ax=axs[1], show=False)
+pl.sample_map(Dc, meta, color_by="age", shape_by="sex", title="composition", ax=axs[2], show=False)
+plt.tight_layout(); plt.show()
 ```
 
 
     
-![png](onek1k_cacoa_files/output_14_0.png)
+![png](onek1k_cacoa_files/output_13_0.png)
     
 
 
+On the expression map (middle) the donors fall into two groups, which neither age nor sex explains. Colored by the sequencing
+depth and by the pool:
+
 
 ```python
-D = tl.sample_space(adata, "expression", sample_meta=meta)
-Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(D, meta, color_by="age", shape_by="sex", title="all cell types")
-pl.sample_map(Dc, meta, color_by="age", shape_by="sex", title="composition");
+fig, axs = plt.subplots(1, 3, figsize=(17, 4.6))
+pl.sample_map(D, meta, color_by="median.umi", shape_by="sex", title="expression, all cell types", ax=axs[0], show=False)
+pl.sample_map(D, meta, color_by="pool.number", shape_by="sex", title="expression, all cell types", ax=axs[1], show=False)
+pl.sample_map(Dc, meta, color_by="median.umi", shape_by="sex", title="composition", ax=axs[2], show=False)
+plt.tight_layout(); plt.show()
 ```
 
 
@@ -256,18 +274,16 @@ pl.sample_map(Dc, meta, color_by="age", shape_by="sex", title="composition");
     
 
 
-
-    
-![png](onek1k_cacoa_files/output_15_1.png)
-    
-
-
-Metadata separation: each column of the donor table against the expression distances combined over all cell types. The pool,
-with 70 levels, is named explicitly (a screen leaves such columns out by default).
+The two groups are the processing pools. Donors of the earlier pools (median pool 18) were sequenced deeper, about 3,900 UMIs
+per cell, than those of the later pools (median pool 55, about 2,500); the first axis of the expression map follows the depth
+(r = -0.76) and the pool number (0.69), not age (-0.11), and only 2 of the 70 pools have donors on both sides. The composition is
+not affected. The same structure in one view, every column of the donor table against the distances combined over all cell types
+(the pool, with 70 levels, is named explicitly):
 
 
 ```python
-sep = tl.screen_covariates(adata, covariates=["age", "sex", "pool", "pool.number", "n.cells", "n.cells.all"], sample_meta=meta, seed=1)
+sep = tl.screen_covariates(adata, covariates=["age", "sex", "pool", "pool.number", "median.umi", "median.genes", "n.cells.all"],
+                           sample_meta=meta, seed=1)
 pl.metadata_separation(sep);
 ```
 
@@ -277,10 +293,13 @@ pl.metadata_separation(sep);
     
 
 
+The pool and the depth separate the donors most. Because the earlier pools also hold older donors, a difference between pools
+could be taken for an age effect; the grouping term `(1 | pool)` prevents this, because the permutation test then exchanges ages
+only among donors of the same pool.
+
 ### Setting the model
 
-Age (in decades) is the tested variable, adjusted for sex, with the pool as a grouping term: the ages are exchanged only among
-donors of the same pool.
+Age is tested per decade, adjusted for sex, with the pool as a grouping term:
 
 
 ```python
@@ -304,7 +323,7 @@ model
 
 ### Cluster-based
 
-The change of each population's log proportion per decade:
+Here we estimate the change of each population's log proportion per decade, relative to the populations that do not change:
 
 
 ```python
@@ -318,8 +337,8 @@ pl.composition(comp);
     
 
 
-Six populations change: the naive CD8 T cells decline most (1.5-fold per decade), the naive CD4 T cells decline, and the CD16
-monocytes, cytotoxic CD4 T cells, NK cells and effector-memory CD8 T cells increase.
+Six populations change with age: naive CD8 T cells decline most (1.5-fold per decade), naive CD4 T cells decline, and CD16
+monocytes, cytotoxic CD4 T cells, NK cells and effector-memory CD8 T cells expand.
 
 
 ```python
@@ -336,7 +355,7 @@ The donors' own proportions against their age:
 
 
 ```python
-pl.composition_samples(comp, n_top=8);
+pl.composition_samples(comp, n_top=8, shape_by="sex", sample_meta=meta);
 ```
 
 
@@ -345,7 +364,11 @@ pl.composition_samples(comp, n_top=8);
     
 
 
+The naive CD8 fraction falls from about 10 % of the cells in the twenties to 1-2 % above 70, with a wide spread at every age.
+
 ### Cluster-free
+
+The density map asks the same question without the annotation, in diffusion neighborhoods of the cell graph:
 
 
 ```python
@@ -359,12 +382,15 @@ pl.density_map(adata, dm);
     
 
 
-The map calls one region, most of the naive CD8 T cells, which lose density with age; the other composition changes are spread
-over whole populations.
+The map finds a significant loss of density with age in most of the naive CD8 T cells; the other changes are spread over whole
+populations.
 
 ## Expression shifts
 
 ### Cluster-based
+
+Here we estimate, for each cell type, the expression shift per decade (relative to the spread between donors of the same age)
+and test it with gsd:
 
 
 ```python
@@ -375,12 +401,12 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](onek1k_cacoa_files/output_30_0.png)
+![png](onek1k_cacoa_files/output_29_0.png)
     
 
 
-12 of the 22 populations shift in expression with age, most T and NK populations among them; the shifts are small per decade
-but consistent over many genes (462 changed in the naive CD4 T cells at a gene-level FDR of 10 %). The genes behind the shifts:
+12 of the 22 populations shift with age, the T and NK populations most; the shifts per decade are small but consistent over
+many genes. The genes with the strongest age dependence in the most shifted cell types:
 
 
 ```python
@@ -389,9 +415,12 @@ pl.shift_genes(gs);
 
 
     
-![png](onek1k_cacoa_files/output_32_0.png)
+![png](onek1k_cacoa_files/output_31_0.png)
     
 
+
+Do donors become more or less different from each other with age? The dispersion effect, then the naive CD4 T cells in
+detail:
 
 
 ```python
@@ -417,6 +446,8 @@ pl.shift_detail(sh, "CD4 Naive", meta);
 
 ### Cluster-free
 
+The expression-shift map tests the age effect on the expression of each cell's neighborhood:
+
 
 ```python
 sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
@@ -429,7 +460,7 @@ pl.shift_map(adata, sm);
     
 
 
-Per cell type, the group test of each map:
+Per cell type, both maps summarized by a group-level permutation test:
 
 
 ```python
@@ -449,14 +480,15 @@ pl.map_summary_plot(adata, sm);
     
 
 
-The calls of the expression-shift map are protected at the level of the data set: about one data set in ten without any
-effect produces calls, which then cover whole regions. With age shuffled among the donors (three shuffles, run outside this
-notebook with the R package) the map called nothing in one shuffle and a fifth to a third of the cells in the other two; its calls
-are read together with the cell-type test.
+The density changes as a whole in the naive and central-memory T cells (loss) and in the NK, cytotoxic and effector-memory
+populations (gain). With age shuffled among the donors (run outside this notebook), the shift map found no significant cells in
+one permutation and a fifth to a third of the cells in two others, so a shift map significant over most cells should be
+interpreted together with the cell-type test.
 
 ## Differential expression and its function
 
-Pseudobulk limma-voom on the same model; the grouping term enters as a random intercept per pool. Fold changes are per decade.
+Here we test each gene by pseudobulk limma-voom on the same model; the pool enters as a random intercept. Fold changes are per
+decade.
 
 
 ```python
@@ -641,12 +673,11 @@ pl.de_counts(de);
 
 
     
-![png](onek1k_cacoa_files/output_42_0.png)
+![png](onek1k_cacoa_files/output_41_0.png)
     
 
 
-The counts follow the power: most genes in the naive CD4 T cells (245) and NK cells (103), none in four populations that shift
-significantly (CD16 monocytes, regulatory T cells, memory B cells, cytotoxic CD4 T cells).
+The counts follow power: most genes in the naive CD4 and NK cells, none in some populations that shift significantly.
 
 
 ```python
@@ -655,7 +686,7 @@ pl.volcano(de, "CD4 Naive");
 
 
     
-![png](onek1k_cacoa_files/output_44_0.png)
+![png](onek1k_cacoa_files/output_43_0.png)
     
 
 
@@ -669,159 +700,16 @@ pl.enrichment(enr);
 
 
     
-![png](onek1k_cacoa_files/output_46_0.png)
+![png](onek1k_cacoa_files/output_45_0.png)
     
-
-
-
-```python
-enr.results["CD4 Naive"].head(15)[["term", "size", "NES", "padj"]]
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>term</th>
-      <th>size</th>
-      <th>NES</th>
-      <th>padj</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>0</th>
-      <td>GOBP_TRANSLATION</td>
-      <td>367</td>
-      <td>1.915335</td>
-      <td>0.193562</td>
-    </tr>
-    <tr>
-      <th>1</th>
-      <td>GOBP_CELLULAR_RESPONSE_TO_ORGANIC_SUBSTANCE</td>
-      <td>455</td>
-      <td>1.595705</td>
-      <td>0.280855</td>
-    </tr>
-    <tr>
-      <th>2</th>
-      <td>GOBP_REGULATION_OF_RESPONSE_TO_STRESS</td>
-      <td>377</td>
-      <td>1.578164</td>
-      <td>0.292867</td>
-    </tr>
-    <tr>
-      <th>3</th>
-      <td>GOBP_RIBONUCLEOPROTEIN_COMPLEX_BIOGENESIS</td>
-      <td>254</td>
-      <td>1.490360</td>
-      <td>0.415861</td>
-    </tr>
-    <tr>
-      <th>4</th>
-      <td>GOBP_REGULATION_OF_PROTEOLYSIS</td>
-      <td>187</td>
-      <td>1.706956</td>
-      <td>0.255803</td>
-    </tr>
-    <tr>
-      <th>5</th>
-      <td>GOBP_RESPONSE_TO_CYTOKINE</td>
-      <td>236</td>
-      <td>1.671694</td>
-      <td>0.297531</td>
-    </tr>
-    <tr>
-      <th>6</th>
-      <td>GOBP_APOPTOTIC_SIGNALING_PATHWAY</td>
-      <td>196</td>
-      <td>1.709538</td>
-      <td>0.276970</td>
-    </tr>
-    <tr>
-      <th>7</th>
-      <td>GOBP_RESPONSE_TO_LIPID</td>
-      <td>189</td>
-      <td>1.695186</td>
-      <td>0.262137</td>
-    </tr>
-    <tr>
-      <th>8</th>
-      <td>GOBP_CYTOPLASMIC_TRANSLATION</td>
-      <td>129</td>
-      <td>2.768373</td>
-      <td>0.001084</td>
-    </tr>
-    <tr>
-      <th>9</th>
-      <td>GOBP_CELLULAR_RESPONSE_TO_HORMONE_STIMULUS</td>
-      <td>144</td>
-      <td>1.654656</td>
-      <td>0.275995</td>
-    </tr>
-    <tr>
-      <th>10</th>
-      <td>GOBP_NON_MEMBRANE_BOUNDED_ORGANELLE_ASSEMBLY</td>
-      <td>147</td>
-      <td>1.642358</td>
-      <td>0.277137</td>
-    </tr>
-    <tr>
-      <th>11</th>
-      <td>GOBP_RESPONSE_TO_BACTERIUM</td>
-      <td>128</td>
-      <td>1.665314</td>
-      <td>0.299493</td>
-    </tr>
-    <tr>
-      <th>12</th>
-      <td>GOBP_CELLULAR_RESPONSE_TO_LIPID</td>
-      <td>133</td>
-      <td>1.850449</td>
-      <td>0.206575</td>
-    </tr>
-    <tr>
-      <th>13</th>
-      <td>GOBP_INTRINSIC_APOPTOTIC_SIGNALING_PATHWAY</td>
-      <td>113</td>
-      <td>1.897591</td>
-      <td>0.178226</td>
-    </tr>
-    <tr>
-      <th>14</th>
-      <td>GOBP_RIBOSOME_BIOGENESIS</td>
-      <td>158</td>
-      <td>1.854149</td>
-      <td>0.214134</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
 
 
 ## Alternative models
 
-### Age as a number or as two groups
+### Age as a continuous variable or as a median split
 
-The same donors and model with the age replaced by a split at the median:
+A common alternative is to compare age groups. Here we refit the composition and the expression shifts with age split at the
+median, keeping sex and the grouping term:
 
 
 ```python
@@ -829,196 +717,80 @@ meta["age_group"] = pd.Categorical(["old" if a > meta["age"].median() else "youn
 model_g = tl.set_model(adata, "~ age_group + sex + (1 | pool)", "age_group", sample_meta=meta)
 comp_g = tl.composition(adata, model_g, n_randomizations=N_PERM)
 gs_g = tl.expression_shifts(adata, model_g, n_permutations=N_PERM)
-def n_sig(t, col="padj"): return int((t[col] < 0.05).sum())
-pd.DataFrame({"continuous": [n_sig(comp.table()), n_sig(gs.results)], "two groups": [n_sig(comp_g.table()), n_sig(gs_g.results)]},
-             index=["composition", "expression shifts"])
 ```
 
 
+```python
+fig, axs = plt.subplots(1, 2, figsize=(15, 7.5))
+pl.composition(comp, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool), per decade", loc="left", fontweight="bold")
+pl.composition(comp_g, ax=axs[1], show=False); axs[1].set_title("~ age_group + sex + (1 | pool), median split", loc="left", fontweight="bold")
+plt.tight_layout(); plt.show()
+```
 
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>continuous</th>
-      <th>two groups</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>composition</th>
-      <td>6</td>
-      <td>3</td>
-    </tr>
-    <tr>
-      <th>expression shifts</th>
-      <td>12</td>
-      <td>9</td>
-    </tr>
-  </tbody>
-</table>
-</div>
+    
+![png](onek1k_cacoa_files/output_48_0.png)
+    
 
 
 
-Splitting the donors at the median age loses evidence: 6 against 3 cell types in the composition, 12 against 8 in the
-expression shifts. The split discards the order of the donors within each half.
+```python
+fig, axs = plt.subplots(1, 2, figsize=(15, 6.5))
+pl.expression_shifts(gs, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool), per decade", loc="left", fontweight="bold")
+pl.expression_shifts(gs_g, ax=axs[1], show=False); axs[1].set_title("~ age_group + sex + (1 | pool), median split", loc="left", fontweight="bold")
+plt.tight_layout(); plt.show()
+```
 
-### The pool as a random intercept or as a fixed factor
+
+    
+![png](onek1k_cacoa_files/output_49_0.png)
+    
+
+
+The split loses evidence: 6 against 3 populations in the composition, 12 against 9 in the expression shifts. It discards the
+order of the donors within each half, so a donor of 30 and one of 65 count the same. The naive CD8 T cells are the exception in the
+expression shifts (significant only with the groups), perhaps because their change is not linear in age.
+
+### The pool as a random or as a fixed effect
+
+For the DE, the pool can also be fitted as a fixed factor (69 parameters for 200 donors) instead of a random intercept:
 
 
 ```python
 de_fixed = tl.de_per_cell_type(adata, "~ age_decades + sex + pool", "age_decades", sample_meta=meta, method="limma-voom")
-pd.DataFrame({"random intercept": {ct: int((t["padj"] < 0.05).sum()) for ct, t in de.results.items()},
-              "pool as a fixed factor": {ct: int((t["padj"] < 0.05).sum()) for ct, t in de_fixed.results.items()}})
+fig, axs = plt.subplots(1, 2, figsize=(14, 4.5))
+pl.de_counts(de, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool): pool as a random effect", loc="left", fontweight="bold")
+pl.de_counts(de_fixed, ax=axs[1], show=False); axs[1].set_title("~ age + sex + pool: pool as a fixed effect", loc="left", fontweight="bold")
+plt.tight_layout(); plt.show()
+```
+
+
+    
+![png](onek1k_cacoa_files/output_51_0.png)
+    
+
+
+The DE genes of all cell types together:
+
+
+```python
+{name: sum(int((t["padj"] < 0.05).sum()) for t in d.results.values()) for name, d in [("pool random", de), ("pool fixed", de_fixed)]}
 ```
 
 
 
 
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>random intercept</th>
-      <th>pool as a fixed factor</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>B intermediate</th>
-      <td>7</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>B memory</th>
-      <td>0</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>B naive</th>
-      <td>3</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>CD14 Mono</th>
-      <td>0</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>CD16 Mono</th>
-      <td>0</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>CD4 CTL</th>
-      <td>0</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>CD4 Naive</th>
-      <td>245</td>
-      <td>22.0</td>
-    </tr>
-    <tr>
-      <th>CD4 TCM</th>
-      <td>46</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>CD4 TEM</th>
-      <td>4</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>CD8 Naive</th>
-      <td>45</td>
-      <td>2.0</td>
-    </tr>
-    <tr>
-      <th>CD8 TCM</th>
-      <td>4</td>
-      <td>2.0</td>
-    </tr>
-    <tr>
-      <th>CD8 TEM</th>
-      <td>33</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>MAIT</th>
-      <td>0</td>
-      <td>4.0</td>
-    </tr>
-    <tr>
-      <th>NK</th>
-      <td>103</td>
-      <td>3.0</td>
-    </tr>
-    <tr>
-      <th>NK_CD56bright</th>
-      <td>0</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>Plasmablast</th>
-      <td>0</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>Treg</th>
-      <td>0</td>
-      <td>0.0</td>
-    </tr>
-    <tr>
-      <th>cDC2</th>
-      <td>2</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>gdT</th>
-      <td>11</td>
-      <td>1.0</td>
-    </tr>
-  </tbody>
-</table>
-</div>
+    {'pool random': 503, 'pool fixed': 35}
 
 
 
-The fixed factor (69 parameters for 200 donors) finds 35 genes in all cell types together against 503 with the random intercept:
-a parameter per pool costs more degrees of freedom than it removes variation.
+Note the different scales: the fixed factor finds 35 genes in all cell types together against 503 with the random intercept. The within-pool correlations are small, so a parameter per
+pool costs more degrees of freedom than it removes variation.
 
 ## Robustness
+
+How much each donor moves each shift when it is left out, in jackknife standard errors (values beyond 1 would mean that a result
+rests on a single donor):
 
 
 ```python
@@ -1027,9 +799,13 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](onek1k_cacoa_files/output_53_0.png)
+![png](onek1k_cacoa_files/output_55_0.png)
     
 
+
+The fit diagnostics show each donor's residual and influence per cell type. What to look for: a block of donors
+systematically off the fit (for instance those of some pools) points to a variable missing from the model; single donors beyond
+the thresholds are outliers that may drive the result.
 
 
 ```python
@@ -1038,7 +814,7 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](onek1k_cacoa_files/output_54_0.png)
+![png](onek1k_cacoa_files/output_57_0.png)
     
 
 
@@ -1049,42 +825,19 @@ pl.fit_diagnostics(comp, meta);
 
 
     
-![png](onek1k_cacoa_files/output_55_0.png)
+![png](onek1k_cacoa_files/output_58_0.png)
     
 
 
-The donor distances left once age and sex are removed, colored by two technical variables the model leaves out:
+The donor distances left once age and sex are removed, colored by variables not included in the model:
 
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["age_decades", "sex"])
-for col in ["n.cells.all", "pool.number"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"])
-```
-
-
-    
-![png](onek1k_cacoa_files/output_57_0.png)
-    
-
-
-
-    
-![png](onek1k_cacoa_files/output_57_1.png)
-    
-
-
-The pool number structures the expression residuals (adjusted R² 0.04) and is associated with age; the grouping term keeps the
-relabeling within pools, so pool differences do not enter the tests.
-
-The shifts and the composition refitted without sex, without the grouping term and with the number of cells per donor:
-
-
-```python
-models = {"current": model.formula, "without sex": "~ age_decades + (1 | pool)", "without the pool": "~ age_decades + sex",
-          "plus n.cells.all": "~ age_decades + sex + n.cells.all + (1 | pool)"}
-sens = tl.check_sensitivity(adata, model, formulas=models, n_permutations=N_PERM, current=sh, current_gsd=gs)
-pl.sensitivity(sens);
+fig, axs = plt.subplots(1, 2, figsize=(12, 4.6))
+pl.sample_map(D_res, meta, color_by="median.umi", shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"], ax=axs[0], show=False)
+pl.sample_map(D_res, meta, color_by="pool.number", shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"], ax=axs[1], show=False)
+plt.tight_layout(); plt.show()
 ```
 
 
@@ -1093,40 +846,46 @@ pl.sensitivity(sens);
     
 
 
+The pools, through sequencing depth, remain the main structure of the expression residuals: the grouping term guards the test
+of age against them, but does not remove them from the distances.
+
+Here we refit the shifts and the composition without sex, without the grouping term, and with the sequencing depth as a
+covariate:
+
 
 ```python
-csens = tl.check_composition_sensitivity(adata, model, formulas={k: v for k, v in models.items() if k != "plus n.cells.all"},
-                                         n_permutations=N_PERM, current=comp)
+models = {"current": model.formula, "without sex": "~ age_decades + (1 | pool)", "without the pool": "~ age_decades + sex",
+          "plus median.umi": "~ age_decades + sex + median.umi + (1 | pool)"}
+sens = tl.check_sensitivity(adata, model, formulas=models, n_permutations=N_PERM, current=sh, current_gsd=gs)
+pl.sensitivity(sens);
+```
+
+
+    
+![png](onek1k_cacoa_files/output_62_0.png)
+    
+
+
+
+```python
+csens = tl.check_composition_sensitivity(adata, model, formulas=models, n_permutations=N_PERM, current=comp)
 pl.sensitivity(csens);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_61_0.png)
+![png](onek1k_cacoa_files/output_63_0.png)
     
 
 
+The composition result does not depend on the model. The T and NK shifts hold as well; adding the sequencing depth changes
+only shifts near the significance threshold.
+
 ## Summary
 
-- Age is tested as a continuous variable, per decade, adjusted for sex and relabeled within the processing pools.
-- The composition shows fewer naive CD8 and CD4 T cells and more cytotoxic and effector-memory T cells, NK cells and CD16
-  monocytes with age.
-- Most T and NK populations shift in expression; the shifts are small per decade but consistent over many genes.
-- Cutting the age into two groups loses evidence; fitting the pool as a factor loses most of the DE genes.
-
-
-```python
-import importlib.metadata as im
-{m: im.version(m) for m in ["cacoa", "numpy", "pandas", "scipy", "anndata"]}
-```
-
-
-
-
-    {'cacoa': '0.0.1',
-     'numpy': '2.5.5',
-     'pandas': '3.1.1',
-     'scipy': '1.18.1',
-     'anndata': '0.13.4'}
-
-
+- Age, tested per decade with permutations within the processing pools, changes the composition of the blood: fewer naive CD8 and
+  CD4 T cells, more cytotoxic and effector-memory T cells, NK cells and CD16 monocytes.
+- Most T and NK populations shift in expression with age; the shifts are small per decade but consistent over many genes.
+- The donors' expression profiles group by processing pool, through sequencing depth, not by age; the grouping term keeps this
+  structure out of the test of age.
+- Cutting age into two groups loses evidence; fitting the pool as a factor loses most of the DE genes.

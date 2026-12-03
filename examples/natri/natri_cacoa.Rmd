@@ -24,9 +24,10 @@ idiopathic pulmonary fibrosis (`IPF`, 38) or other interstitial lung diseases (`
 
 What this notebook shows beyond the quick start:
 
-- a **grouping term** for a balanced center: `(1 | cohort)` restricts the relabelings to lungs of the same center;
+- a **grouping term** for a balanced center: with `(1 | cohort)` the condition labels are permuted only among lungs of the same
+  center;
 - a covariate with **missing values** (sex): the model uses the lungs where it is recorded;
-- a covariate that is strongly associated with the condition but can still be adjusted for (age), and how to check that the
+- a covariate strongly associated with the condition (age): the results with and without it, side by side, and a check that the
   adjustment does not rest on the lungs outside the common age range;
 - a comparison **within the patients** (IPF against the other interstitial lung diseases) with the controls kept in the model;
 - differential expression and its functional interpretation, next to the expression shifts.
@@ -43,12 +44,10 @@ UMI count per lung).
 
 ```{r load}
 d <- readRDS(params$inputs)
-str(d[c("counts", "sample.per.cell", "cell.groups", "embedding", "graph")], max.level = 1)
 summary(d$sample.meta)
 ```
 
-Sex is missing for 8 lungs and age for 14; a model that contains them uses the lungs with complete values (the model report
-says how many are dropped).
+Sex is missing for 8 lungs and age for 14; a model with them uses the lungs with complete values.
 
 ```{r construct}
 cao <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
@@ -57,12 +56,10 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
 ```{r embedding, fig.width = 11, fig.height = 5}
-cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.1, alpha = 0.1, font.size = c(2, 3))
+cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.1, alpha = 0.1)
 ```
 
-The embedding separates the epithelial (left), immune (right), endothelial and stromal (bottom) compartments. The condition is
-mixed within most populations; AT2 cells come mostly from control lungs, the secretory, basal and `KRT5-KRT17+` cells mostly from
-PF lungs.
+AT2 cells come mostly from control lungs; secretory, basal and `KRT5-KRT17+` cells mostly from PF lungs.
 
 ## The model
 
@@ -80,20 +77,17 @@ cao$plotDesign("associations")
 cao$plotDesign("balance")
 ```
 
-The subtype refines the condition, so it cannot be a covariate of this contrast (the check's error). Age is associated with the
-condition (0.63), and 16 of the 37 controls with a recorded age are younger than the youngest PF lung (43): adjusting for age
-would compare them with the patients through a fitted age trend; the check points to the comparison on the common age range,
-which the section [Adding age](#adding-age) makes. The centers have the same share of PF lungs (association 0.00), so the center
-cannot confound the contrast; it can still add variation. Of the other columns, the center is associated most with smoking
-(0.44).
+The subtype refines the condition and cannot be its covariate. Age is associated with the condition (0.63): 16 of the 37 controls
+with a recorded age are younger than the youngest PF lung. The two centers have the same share of PF lungs, so the center cannot
+confound the contrast, though it can add variation.
 
 ### What the covariates explain
 
-The covariate screen tests each covariate against the sample-to-sample expression distances of every cell type, alone
-(marginal) and adjusted for the other screened covariates (partial).
+The covariate screen tests each covariate against the sample-to-sample expression distances of every cell type, alone (marginal)
+and next to the other covariates (partial):
 
-```{r screen, message = TRUE}
-cao$screenCovariates(covariates = c("condition", "cohort", "sex", "age", "smoking", "ethnicity", "n.cells", "median.umi"), verbose = TRUE)
+```{r screen}
+cao$screenCovariates(covariates = c("condition", "cohort", "sex", "age", "smoking", "ethnicity", "n.cells", "median.umi"))
 ```
 
 ```{r plot-screen, fig.width = 10, fig.height = 6}
@@ -104,24 +98,19 @@ cao$plotCovariateScreen()
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-The center is the strongest covariate (associated with expression in 19 of 23 cell types), ahead of the condition (17); smoking
-and age follow (10 each), sex and ancestry explain nothing. Adjusted for the others (the partial screen above), the center and
-the condition keep their associations, while age and smoking keep few: their marginal associations go with the condition and
-the center.
+The center is the strongest covariate, ahead of the condition; smoking and age follow, sex and ancestry explain nothing. Next to
+the other covariates, age and smoking keep few associations: theirs go with the condition and the center.
 
-The variance partition splits the between-lung variation of each cell type into the parts only the condition, the center, sex
-or age explains, and the shared part:
+The variance partition: the share of the between-lung variation that only the condition, the center, sex or age explains:
 
 ```{r plot-varpart, fig.width = 10, fig.height = 5}
 cao$plotVariancePartition(c("condition", "cohort", "sex", "age"))
 ```
 
-In most cell types the center explains more than the condition (in the basal and ciliated cells about 10 % against 1 %); the
-condition explains most in the venous endothelial cells, AT2 cells and macrophages (5-7 %). Sex and age explain little on their
-own.
+In most cell types the center explains more than the condition; the condition explains most in the venous endothelial cells, AT2
+cells and macrophages.
 
-The sample maps place the lungs by the distances between their profiles: of the AT2 cells, of all cell types together, and of
-the composition.
+The sample maps: the lungs placed by the distances between their AT2 profiles, all cell types together, and the composition.
 
 ```{r plot-sample-maps, fig.width = 15, fig.height = 4.5}
 cowplot::plot_grid(
@@ -130,31 +119,27 @@ cowplot::plot_grid(
   cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
 ```
 
-In the AT2 cells the lungs separate by both condition and center (9 % of the distances each); over all cell types the condition
-(6 %) and age (3 %) order the lungs along the same direction, the association of age and disease seen from the data side. The
-composition separates by condition (9 %) more than by center (6 %).
+The AT2 profiles separate the lungs by both condition and center; over all cell types, condition and age order the lungs along
+the same direction.
 
-Metadata separation asks the same question of every column of the sample table at once, on the distances combined over all
-cell types (the covariate screen's "all cell types" row, each column alone):
+Metadata separation, every column of the sample table on the distances combined over all cell types:
 
 ```{r metadata-separation, fig.width = 7, fig.height = 4}
 cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-The center, the subtype and the condition separate the lungs most; sex and ancestry do not separate them at all.
-
 ### Setting the model
 
-The center enters as a grouping term: it is not fitted, but the condition is relabeled only within centers. Sex is a covariate,
-which drops the lungs without it.
+The center enters as a grouping term: rather than a fitted covariate, it restricts the permutations of the condition labels to
+lungs of the same center, so differences between the centers cannot enter the test. Sex is a covariate.
 
 ```{r set-model}
 cao$setModel(~ condition + sex + (1 | cohort), test = "condition")
 cao$model
 ```
 
-The model uses 103 of the 111 lungs; the relabelings exchange the condition within the four strata of center and sex.
+The model uses the 103 lungs with a recorded sex.
 
 ## Composition
 
@@ -165,86 +150,71 @@ cao$estimateComposition()
 cao$plotComposition()
 ```
 
-Thirteen cell types change: the AT1 and AT2 cells are lost (about -3 log2 units), the capillary, lymphatic and arteriole
-endothelium and the monocytes decline, and the basal, secretory and `KRT5-KRT17+` cells expand, with smaller expansions of the
-activated myofibroblasts, mesothelial, ciliated and dendritic cells. The contrast tree explains the change by successive
-balances: the first (59 % of the change) separates the AT1 and AT2 cells and the populations that decline with them from the
-rest, a second (15 %) isolates the expansion of the secretory, basal and `KRT5-KRT17+` cells.
+Thirteen cell types change: AT1 and AT2 cells are lost, the capillary, lymphatic and arteriole endothelium and the monocytes
+decline, and the basal, secretory and `KRT5-KRT17+` cells expand.
 
 ```{r contrast-tree, fig.width = 13, fig.height = 7}
 cao$plotContrastTree()
 ```
 
+The first balance of the contrast tree (most of the change) separates the alveolar epithelium and the populations that decline
+with it from the rest; a second isolates the expansion of the airway-type epithelium.
+
 ```{r predicted-proportions, fig.width = 13, fig.height = 4.5}
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-The predicted proportions translate the loadings into fractions of the lung's cells: AT2 cells from about 21 % to 4 %, secretory
-cells from 4 % to 16 %, monocytes from 47 % to 35 %.
-
-The lungs' own proportions of the cell types that change most (open circles: lungs without the cell type):
+The lungs' own proportions of the cell types that change most (open symbols: lungs without the cell type):
 
 ```{r composition-samples, fig.width = 13, fig.height = 8.5}
-cao$plotCompositionSamples(n.top = 8)
+cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
-AT1 and AT2 cells fall five- to seven-fold, basal cells rise twelve-fold and `KRT5-KRT17+` cells four-fold, each as a shift of a
-broad distribution. Many lungs of either condition have no `KRT5-KRT17+` cells, and most controls few basal cells; the model
-handles absent cell types with a pseudocount.
+Each change is a shift of a broad distribution. Many lungs of either condition have no `KRT5-KRT17+` cells, and most controls few
+basal cells; the model treats absent cell types with a pseudocount.
 
 ### Cluster-free
 
-The density map asks the composition question without the annotation, in diffusion neighborhoods of the cell graph: the change of
-the density (log2 fold change), its z-score against the pooled null and the adjusted z-score.
+The density map asks the composition question without the annotation, in diffusion neighborhoods of the cell graph:
 
-```{r density, fig.width = 15, fig.height = 5, message = TRUE}
-cao$estimateDensityMap(verbose = TRUE)
+```{r density, fig.width = 13, fig.height = 4.6}
+cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-The AT2 and AT1 cells lose density and the secretory, basal, ciliated and mesothelial cells gain it. Within the immune
-compartment, part of the macrophages loses density while a region at the dendritic cells and the proliferating cells gains it:
-changes within populations that the composition, which counts whole populations, does not show. The map summary below compares
-both views per cell type.
+AT1 and AT2 cells lose density; secretory, basal, ciliated and mesothelial cells gain it. Within the immune compartment part of
+the macrophages loses density while the dendritic and proliferating cells gain it: changes within populations that the
+cluster-based composition does not see.
 
 ## Expression shifts
 
 ### Cluster-based
 
-For each cell type, the size of the shift comes from the distances between the lungs' pseudobulk profiles; its significance from
-gsd. The margin counts the genes changed at a gene-level FDR of 10 %.
-
-```{r shifts, message = TRUE}
-cao$estimateExpressionShifts(verbose = TRUE)
-```
+The size of each cell type's shift from the distances between the lungs' pseudobulk profiles, its significance from gsd; the
+margin counts the genes changed at a gene-level FDR of 10 %.
 
 ```{r plot-shifts, fig.width = 9, fig.height = 8}
+cao$estimateExpressionShifts()
 cao$plotExpressionShifts()
 ```
 
-22 of the 25 tested populations shift. The largest normalized shifts are those of the venous endothelial cells (0.31),
-macrophages (0.25) and AT2 cells (0.22); more than 1,900 genes change in each of the venous cells, macrophages, AT2, monocytes,
-secretory and dendritic cells. The pericyte, basal and `PLIN2+ FB` estimates have wide intervals and noise bands: few control
-lungs have enough of these cells. The `KRT5-KRT17+`, `MyoFB` and `Inflamed` populations are tested by gsd but have too few lungs
-for the distance model's magnitude (`size n/a`).
+22 of 25 populations shift, the venous endothelial cells, macrophages and AT2 cells most. The pericyte, basal and `PLIN2+ FB`
+estimates are wide: few control lungs have enough of these cells.
 
-The genes behind the shifts of the cell types that change most (dots: changed at a gene-level FDR of 10 %, size |z|, color the
-log2 fold change):
+The genes behind the shifts of the cell types that change most:
 
 ```{r shift-genes, fig.width = 7, fig.height = 8}
 cao$plotExpressionShiftGenes()
 ```
 
-The dispersion change (`effect = "var"`) asks whether the PF lungs differ more from each other than the controls:
+The dispersion change (`effect = "var"`): are the PF lungs more different from each other than the controls?
 
 ```{r plot-var, fig.width = 8, fig.height = 8}
 cao$plotExpressionShifts(effect = "var")
 ```
 
-They do in the venous endothelial cells, macrophages, secretory and AT2 cells, and less clearly in the T cells, myeloid cells and
-arterioles: the PF lungs are more heterogeneous in the populations that change most. The AT2 cells in detail: the PF and control
-lungs separate on the adjusted distances, pairs of a PF and a control lung are the most different, and the PF lungs are more
-dispersed and more uniformly so:
+They are, in the populations that change most (venous endothelium, macrophages, secretory and AT2 cells). The AT2 cells in
+detail:
 
 ```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
 cao$plotShiftDetail("AT2")
@@ -252,18 +222,16 @@ cao$plotShiftDetail("AT2")
 
 ### Cluster-free
 
-The expression-shift map tests every neighborhood with the same per-gene statistic: the shift magnitude, its z-score against the
-pooled null and the adjusted z-score.
+The expression-shift map tests every neighborhood with the same per-gene statistic:
 
-```{r shift-map, fig.width = 15, fig.height = 5, message = TRUE}
-cao$estimateShiftMap(verbose = TRUE)
-cao$plotShiftMap(font.size = c(2, 3))
+```{r shift-map, fig.width = 13, fig.height = 4.6}
+cao$estimateShiftMap()
+cao$plotShiftMap()
 ```
 
-The disease shifts expression throughout the lung: the monocytes, macrophages and dendritic cells most strongly, then the
-endothelium, the AT2 and secretory cells and the stroma.
+The disease shifts expression throughout the lung, most in the monocytes, macrophages and dendritic cells.
 
-Per cell type, both maps summarized by an exact group-level permutation test of the type's mean statistic:
+Both maps per cell type, by a group-level permutation test of the type's mean statistic:
 
 ```{r map-summary, fig.width = 11, fig.height = 5}
 cao$estimateMapSummary("cell.density")
@@ -271,16 +239,14 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-Every population is shifted on the expression map. The density summaries agree with most of the composition: the secretory,
-basal, `KRT5-KRT17+`, ciliated, dendritic, mesothelial and activated myofibroblast cells gain density, the AT1 and AT2 cells lose
-it. They differ in two respects: the PNEC cells, unchanged in the composition, gain density, and the decline of the capillary,
-arteriole, lymphatic and monocyte populations is not significant on the density map.
+Every population shifts on the expression map. The density summary agrees with most of the composition; the decline of the
+capillary, arteriole, lymphatic and monocyte populations is not significant on the map.
 
 ## Differential expression and its function
 
 Differential expression asks which genes change, so that the change can be interpreted; its counts follow the statistical power,
-which is why the shift plot shows them only as a margin. Pseudobulk limma-voom on the same model; the grouping term enters as a
-random intercept per center (one correlation between the lungs of a center per cell type):
+which is why the shift plot shows them only as a margin. Pseudobulk limma-voom on the same model, with a random intercept per
+center; the ten strongest genes of the AT2 cells:
 
 ```{r de}
 cao$estimateDEPerCellType(test = "limma-voom")
@@ -295,13 +261,11 @@ cao$plotDECounts()
 cao$plotVolcano(cell.types = "AT2")
 ```
 
-The most genes change in the AT2 cells (about 3,000), the venous endothelial cells, macrophages and monocytes (2,100-2,500),
-the populations with the largest shifts; in the B cells, lymphoid cells, pericytes and activated myofibroblasts, measured in
-fewer lungs, none. In the AT2 cells GAS6, CD24, CRIP2, PDLIM4, FN1 and TIMP1 are among the strongest increases, DCXR and FABP5
-among the decreases; SOX4 and SCGB3A1 are up too, markers of the transitional epithelial states of fibrotic lungs.
+The most genes change in the AT2 cells, the venous endothelial cells, macrophages and monocytes, the populations with the largest
+shifts. Among the AT2 increases are SOX4 and SCGB3A1, markers of the transitional epithelial states of fibrotic lungs.
 
-Gene-set enrichment (GSEA over the GO biological processes) on the genes of each cell type ranked by their signed DE z-score; the
-collapsed heatmaps group the enriched terms into clusters named by their most frequent words:
+Gene-set enrichment (GSEA over the GO biological processes) on the genes of each cell type ranked by their signed DE z-score,
+the enriched terms grouped into clusters:
 
 ```{r gsea, eval = gsea.available}
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
@@ -321,16 +285,13 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.me
 cao$plotEnrichment(cell.type = "AT2", name = "GSEA", genes = "up", n = 15)
 ```
 
-The terms up in PF are dominated by adhesion, migration and morphogenesis, enriched in nearly every population and most strongly
-in the AT2 and proliferating cells (the AT2 cells' top terms above); immune activation is up in the proliferating, AT2, AT1 and B
-cells, ribosome biogenesis in the venous and mesothelial cells. The terms down in PF are translation, mitochondrial gene
-expression and metabolism, most strongly in the AT2, secretory, fibroblast and activated myofibroblast cells.
+Up in PF: adhesion, migration and morphogenesis in nearly every population, most in the AT2 and proliferating cells. Down:
+translation, mitochondrial gene expression and metabolism, most in the AT2, secretory and fibroblast populations.
 
 ## Adding age
 
-The controls are younger than the patients. Four models are compared on the lungs with a recorded sex and age: without and with
-age on all of them, and without and with age on the lungs at least as old as the youngest PF lung, where patients and controls
-cover the same ages.
+The controls are younger than the patients. Here we compare the model without age to the model with age, on the 97 lungs with a
+recorded sex and age, and then repeat the comparison on the lungs within the common age range.
 
 ```{r age-by-condition}
 meta <- d$sample.meta
@@ -340,70 +301,86 @@ common <- complete[meta[complete, "age"] >= min(meta$age[meta$condition == "PF"]
 c(complete = length(complete), common.age.range = length(common))
 ```
 
+We fit the composition and the expression shifts of the four models (all lungs and the common age range, without and with age),
+and the two cluster-free maps for all lungs without and with age:
+
 ```{r age-models}
+models <- list(plain = ~ condition + sex + (1 | cohort), age = ~ condition + sex + age + (1 | cohort))
 ranges <- list(all = complete, common = common)
-for (r in names(ranges)) for (with.age in c(FALSE, TRUE)) {
-  nm <- paste0(r, if (with.age) ".age" else "")
+for (r in names(ranges)) for (m in names(models)) {
+  nm <- paste(r, m, sep = ".")
   cao$excludeSamples(setdiff(rownames(meta), ranges[[r]]))
-  cao$setModel(if (with.age) ~ condition + sex + age + (1 | cohort) else ~ condition + sex + (1 | cohort), test = "condition", verbose = FALSE)
+  cao$setModel(models[[m]], test = "condition", verbose = FALSE)
   cao$estimateComposition(name = paste0("coda.", nm))
   cao$estimateExpressionShifts(name = paste0("shifts.", nm))
+  if (r == "all") { cao$estimateDensityMap(name = paste0("density.", nm)); cao$estimateShiftMap(name = paste0("map.", nm)) }
 }
 cao$excludeSamples(NULL)
 cao$setModel(~ condition + sex + (1 | cohort), test = "condition", verbose = FALSE)
 ```
 
-The composition loadings (log2) and their adjusted p-values in the four models, and the number of significant cell types:
+The composition on all 97 lungs, without (left) and with (right) adjustment for age:
 
-```{r compare-age-composition}
-models <- c("all", "all.age", "common", "common.age")
-loadings <- function(m) { t <- codaLoadingsTable(cao$test.results[[paste0("coda.", m)]]); t[match(levels(d$cell.groups), t$celltype), ] }
-L <- sapply(models, function(m) loadings(m)$loading); P <- sapply(models, function(m) loadings(m)$padj)
-rownames(L) <- rownames(P) <- levels(d$cell.groups)
-o <- order(P[, "all"])
-knitr::kable(cbind(L[o, ], P[o, ]), digits = c(rep(2, 4), rep(4, 4)),
-             col.names = c(paste("loading", models), paste("padj", models)))
-colSums(P < 0.05, na.rm = TRUE)
+```{r age-composition, fig.width = 15, fig.height = 9}
+cowplot::plot_grid(cao$plotComposition(name = "coda.all.plain", title = "~ condition + sex + (1 | cohort)"),
+                   cao$plotComposition(name = "coda.all.age", title = "~ condition + sex + age + (1 | cohort)"), ncol = 2)
 ```
 
-The expression shifts (normalized shift and adjusted p) in the four models:
+The expression shifts, without (left) and with (right) adjustment for age:
 
-```{r compare-age-shifts}
-shifts <- function(m) { r <- cao$test.results[[paste0("shifts.", m)]]$results; r <- r[r$effect == "shift", ]; r[match(levels(d$cell.groups), r$celltype), ] }
-S <- sapply(models, function(m) shifts(m)$estimate.norm); Q <- sapply(models, function(m) shifts(m)$padj)
-rownames(S) <- rownames(Q) <- levels(d$cell.groups)
-o <- order(Q[, "all"])
-knitr::kable(cbind(S[o, ], Q[o, ]), digits = c(rep(3, 4), rep(4, 4)),
-             col.names = c(paste("shift", models), paste("padj", models)))
-colSums(Q < 0.05, na.rm = TRUE)
+```{r age-shifts, fig.width = 15, fig.height = 8}
+cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.all.plain", title = "~ condition + sex + (1 | cohort)"),
+                   cao$plotExpressionShifts(name = "shifts.all.age", title = "~ condition + sex + age + (1 | cohort)"), ncol = 2)
 ```
 
-The four models answer two questions. First, what adding age does on all lungs: the significant composition changes drop from
-12 to 5 (AT1, AT2, basal, `KRT5-KRT17+` and arteriole cells) and the expression shifts from 20 to 16 populations. The strongest
-changes keep their size (AT1 -3.2 against -3.1 log2 units), but several loadings move (dendritic cells 1.1 to 0.57, monocytes
--0.63 to -1.1, T cells -0.13 to +0.78, proliferating cells -0.05 to -0.64), and all estimates are less precise, since age
-takes part of the condition's variation.
+The cluster-free maps (adjusted z-scores) without (left) and with (right) adjustment for age: density (top) and expression
+shifts (bottom):
 
-Second, whether the adjusted result rests on the young controls, whose comparison with the patients relies on the fitted age
-trend alone. It does not: on the 81 lungs of the common age range the adjusted loadings are close to those on all lungs and the
-same five cell types are significant. Two kinds of change can be told apart:
+```{r age-maps, fig.width = 12, fig.height = 10}
+cowplot::plot_grid(cao$plotDensityMap(name = "density.all.plain", panels = "z.adj", titles = c(z.adj = "density, unadjusted for age")),
+                   cao$plotDensityMap(name = "density.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density, adjusted for age")),
+                   cao$plotShiftMap(name = "map.all.plain", panels = "z.adj", titles = c(z.adj = "expression shift, unadjusted for age")),
+                   cao$plotShiftMap(name = "map.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift, adjusted for age")), ncol = 2)
+```
 
-- results that change when the young controls are left out, with or without age, and agree on the common range with the
-  age-adjusted result: the T-cell loading (-0.13 on all lungs without age, +0.65 to +0.78 in the three other models) and the
-  expression shifts of the lymphatic endothelial cells and T cells (significant only on all lungs without age): these came from
-  the young controls;
-- loadings that are similar on both ranges without age and move when age is added, on both ranges alike (dendritic cells 1.1
-  and 0.89, then 0.57 and 0.64; monocytes -0.63 and -0.59, then -1.1 and -0.84; proliferating cells -0.05 and -0.17, then -0.64
-  and -0.60): within the common range the patients are still older, and the age trend estimated there produces these moves.
+Adjusting for age leaves the strongest changes (AT1, AT2, basal and `KRT5-KRT17+` cells, the arterioles) at about the same size
+but widens every interval, because age absorbs part of the variation associated with the condition. Of the 12 significant cell
+types in the composition, 5 remain: the secretory,
+ciliated, mesothelial, dendritic, capillary, lymphatic and activated myofibroblast changes lose significance, and the T-cell
+loading moves from about zero to positive. Of the 20 significant expression shifts, 16 remain (the T cells, lymphatic,
+mesothelial and `PLIN2+ FB` cells lose significance). On the maps the ciliated and macrophage regions of the density map are no
+longer significant, and neither are the T and lymphoid cells on the expression-shift map.
 
-The age-adjusted result is therefore supported by the lungs whose ages overlap. For the composition changes that lose
-significance with age (secretory, capillary, lymphatic, mesothelial, activated myofibroblast, dendritic and ciliated cells) the
-cohort cannot tell disease from age.
+Does the adjusted result rest on the young controls, compared with the patients only through the fitted age trend? The number of
+significant cell types in the four models:
+
+```{r age-counts}
+nsig <- function(prefix) sapply(paste(rep(names(ranges), each = 2), names(models), sep = "."), function(nm) {
+  r <- cao$test.results[[paste0(prefix, nm)]]
+  if (prefix == "coda.") sum(codaLoadingsTable(r)$padj < 0.05, na.rm = TRUE) else sum(r$results$padj[r$results$effect == "shift"] < 0.05, na.rm = TRUE)
+})
+rbind(composition = nsig("coda."), expression.shifts = nsig("shifts."))
+```
+
+The cell types whose composition result differs between the four models (log2 loadings, adjusted p):
+
+```{r age-differences}
+mn <- paste(rep(names(ranges), each = 2), names(models), sep = ".")
+tab <- lapply(mn, function(nm) { t <- codaLoadingsTable(cao$test.results[[paste0("coda.", nm)]]); t[match(levels(d$cell.groups), t$celltype), ] })
+L <- sapply(tab, `[[`, "loading"); P <- sapply(tab, `[[`, "padj"); dimnames(L) <- dimnames(P) <- list(levels(d$cell.groups), mn)
+differ <- apply(P < 0.05, 1, function(x) length(unique(x[!is.na(x)])) > 1)
+knitr::kable(cbind(L[differ, ], P[differ, ]), digits = c(rep(2, 4), rep(3, 4)), col.names = c(paste("loading", mn), paste("padj", mn)))
+```
+
+On the common age range the adjusted result is the same as on all lungs (5 cell types), so the adjustment does not rest on the
+young controls. Without age, the common range already loses the ciliated, dendritic, mesothelial and activated myofibroblast
+changes: these came from the young controls. The capillary and secretory changes hold on the common range without age and fade
+only with it: here these data cannot tell disease from age.
 
 ### Age among the controls
 
-Do the controls alone show the age trends that the adjustment removes? The age effect per decade among the controls, and what it
-would predict for the age difference between the groups:
+Do the controls alone show the age trends that the adjustment removes? We fit age per decade among the 37 controls and compare
+it with what it predicts over the age difference between the groups (the eight cell types with the strongest trend):
 
 ```{r controls-age}
 controls <- intersect(complete, rownames(meta)[meta$condition == "Control"])
@@ -411,48 +388,46 @@ cao$excludeSamples(setdiff(rownames(meta), controls))
 cao$setModel(~ age + sex + (1 | cohort), test = "age", numeric.step = 10, verbose = FALSE)
 cao$estimateComposition(name = "coda.controls.age")
 gap <- diff(tapply(meta[complete, "age"], meta[complete, "condition"], mean)) / 10   # PF minus control mean age, in decades
-lc <- loadings("controls.age")
-knitr::kable(data.frame(per.decade = lc$loading, padj = lc$padj, predicted.from.age.gap = lc$loading * gap,
-                        PF.without.age = L[, "all"], PF.with.age = L[, "all.age"], row.names = rownames(L))[order(lc$padj), ], digits = 2)
+lc <- codaLoadingsTable(cao$test.results$coda.controls.age); lc <- lc[match(levels(d$cell.groups), lc$celltype), ]
+tc <- data.frame(per.decade = lc$loading, padj = lc$padj, predicted.from.age.gap = lc$loading * gap,
+                 PF.without.age = L[, "all.plain"], PF.with.age = L[, "all.age"], row.names = levels(d$cell.groups))
+knitr::kable(head(tc[order(-abs(tc$per.decade)), ], 8), digits = 2)
 cao$excludeSamples(NULL)
 cao$setModel(~ condition + sex + (1 | cohort), test = "condition", verbose = FALSE)
 ```
 
-Among the 37 controls alone no cell type changes significantly with age (adjusted p 0.94 or more): so few lungs cannot establish
-the trends. They point, however, in the direction that explains how the adjustment moves the PF loadings: the T cells decline by
-0.37 log2 units per decade among the controls, which over the 17-year age difference between the groups predicts -0.62, and the
-adjustment moves their PF loading from -0.13 to +0.78; the dendritic and proliferating cells rise with age among the controls,
-and the adjustment lowers their PF loadings. The monocytes rise only slightly among the controls (0.12 over the age difference),
-much less than the adjustment moves their PF loading (-0.63 to -1.1).
+No cell type changes significantly with age among so few lungs, but the strongest trends point the way the adjustment moves the
+PF loadings: the T and lymphoid cells decline with age among the controls, and the adjustment raises their PF loadings; the
+arterioles rise with age, and the adjustment lowers theirs.
 
 ## IPF against the other interstitial lung diseases
 
-Among the PF lungs, IPF against the other interstitial lung diseases. The controls stay in the model as a third level of the
-subtype, but only the PF lungs change their label.
+Here we compare IPF with the other interstitial lung diseases. The controls stay in the model as a third level of the subtype, but
+the permutations exchange the subtype labels only among the PF lungs.
 
-```{r subtype-composition, fig.width = 8, fig.height = 9}
+```{r subtype-model}
 cao$setModel(~ subtype + sex + (1 | cohort), test = "subtype: IPF vs Other_ILD")
 cao$model
-cao$estimateComposition(name = "coda.subtype")
-cao$plotComposition(name = "coda.subtype")
 ```
 
-```{r subtype-shifts, fig.width = 9, fig.height = 8}
+```{r subtype, fig.width = 16, fig.height = 9}
+cao$estimateComposition(name = "coda.subtype")
 cao$estimateExpressionShifts(name = "shifts.subtype")
-cao$plotExpressionShifts(name = "shifts.subtype")
+cowplot::plot_grid(cao$plotComposition(name = "coda.subtype", title = "composition"),
+                   cao$plotExpressionShifts(name = "shifts.subtype", title = "expression shifts"), ncol = 2)
 cao$setModel(~ condition + sex + (1 | cohort), test = "condition", verbose = FALSE)
 ```
 
-Three cell types differ in composition, at the edge of significance: the PNEC and myeloid cells are higher and the AT1 cells
-lower in IPF (adjusted p 0.02-0.04). No population shifts in expression (smallest adjusted p 0.09, macrophages and B cells). The
-other interstitial lung diseases are a mixture of diagnoses; with 36 against 26 lungs in the model, and fewer in most cell types,
-these data detect at most small differences from IPF and cannot exclude moderate ones.
+Three cell types differ in composition at the edge of significance (the PNEC and myeloid cells higher, the AT1 cells lower in
+IPF), and no population shifts in expression. The other interstitial lung diseases are a mixture of diagnoses; with 36 against 26
+lungs (those with a recorded sex) these data detect at most small differences.
 
 ## Robustness
 
 ### Single lungs
 
-How much each lung moves each shift when it is left out (in jackknife standard errors):
+How much each lung moves each shift when it is left out, in jackknife standard errors. A dark cell marks a lung that carries much
+of a cell type's estimate:
 
 ```{r plot-influence, fig.width = 11, fig.height = 8}
 cao$plotSampleInfluence()
@@ -461,20 +436,30 @@ cao$plotSampleInfluence()
 No lung moves a shift by more than about one standard error, except in the sparsely measured populations (basal, myeloid,
 `PLIN2+ FB`, activated myofibroblasts, pericytes), where a few lungs carry much of the estimate.
 
-The fit diagnostics: each lung's residual in each cell type and its influence on the estimate, for the shifts and the composition:
+The fit diagnostics show each lung's distance from the model's fit (left) and its influence on the estimate (right), per cell
+type. What to look for: a column where the lungs of one condition are systematically redder means that condition fits worse,
+that is, it is more dispersed (the `var` effect above); a row that is red across many cell types marks a lung that is unusual as
+a whole; a block of rows marks a covariate not in the model. Here the rows are ordered by condition:
 
 ```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 7}
-cao$plotFitDiagnostics("expression.shifts", color.by = "cohort")
+cao$plotFitDiagnostics("expression.shifts", color.by = "condition")
 ```
+
+The PF lungs are redder than the controls in the macrophage, AT2, secretory and venous columns: they lie further from their fitted
+position, the dispersion effect seen above. The strongest influences are those of single control lungs in sparsely measured
+populations (basal, myeloid, `PLIN2+ FB`).
+
+For the composition, with the rows ordered by center, which is not a fitted covariate:
 
 ```{r fit-diagnostics-composition, fig.width = 12, fig.height = 7}
 cao$plotFitDiagnostics("composition", color.by = "cohort")
 ```
 
-A few lungs lie beyond three residuals in single cell types, but no lung changes a composition loading by a standard error: the
-composition result does not rest on single lungs.
+No block of rows marks a center, a few lungs lie beyond three residuals in single cell types, and no lung moves a loading by a
+standard error: the composition result does not rest on single lungs.
 
-The sample distances left after the model's fixed part (condition and sex) is removed, colored by covariates the model leaves out:
+The sample distances that remain after the fixed part of the model (condition and sex) is accounted for, colored by covariates
+not in the model:
 
 ```{r residual-maps, fig.width = 15, fig.height = 4.5}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "cohort", shape.by = "condition"),
@@ -482,56 +467,36 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "coho
                    cao$plotSampleDistances(values = "residual", color.by = "age", shape.by = "condition"), ncol = 3)
 ```
 
-The center still structures the residuals (8 %): as a grouping term it is not fitted, but the relabelings stay within centers,
-so its differences do not enter the comparison. Smoking explains 2 %, partly the center's (most lungs without a recorded status
-are from TGen). Age explains nothing of the residuals (p 0.97): within the conditions it is not associated with the remaining
-differences; whether part of the condition effect is an age effect is the question of [Adding age](#adding-age).
+The center still structures the residuals: as a grouping term it is not fitted, but the permutations stay within centers, so its
+differences do not enter the comparison. Age explains nothing of the residuals.
 
 ### Other models
 
-The shifts refitted without sex, without the grouping term and with the median UMI count:
+The shifts and the composition refitted without sex, without the grouping term and with the median UMI count:
 
-```{r sensitivity, message = TRUE}
+```{r sensitivity}
 sets <- list(current = ~ condition + sex + (1 | cohort), "minus sex" = ~ condition + (1 | cohort),
              "minus (1 | cohort)" = ~ condition + sex, "plus median.umi" = ~ condition + sex + median.umi + (1 | cohort))
-cao$checkSensitivity(covariate.sets = sets, verbose = TRUE)
+cao$checkSensitivity(covariate.sets = sets, verbose = FALSE)
+cao$checkSensitivity(analysis = "composition", covariate.sets = sets, verbose = FALSE)
 ```
 
 ```{r plot-sensitivity, fig.width = 14, fig.height = 14}
 cao$plotSensitivity()
 ```
 
-Every population keeps its result in all four models; the myeloid and lymphoid shifts are carried mostly by one lung.
-
-The same check for the composition:
-
-```{r sensitivity-composition, message = TRUE}
-cao$checkSensitivity(analysis = "composition", covariate.sets = sets, verbose = TRUE)
-```
-
 ```{r plot-sensitivity-composition, fig.width = 14, fig.height = 14}
 cao$plotSensitivity(analysis = "composition")
 ```
 
-The composition is as stable: eleven cell types are significant in all four models; the ciliated cells lose significance without
-sex (on all 111 lungs), the monocytes without the grouping term. Neither the center nor sex is behind the result.
+Every population keeps its expression result in all four models, and the composition is as stable: neither the center nor sex is
+behind the result.
 
 ## Summary
 
-- PF against control, relabeled within centers and adjusted for sex: loss of the AT1 and AT2 cells and of endothelium, expansion
-  of the basal, `KRT5-KRT17+` and secretory cells, and expression shifts in 22 of 25 populations, the venous endothelial cells,
-  macrophages and AT2 cells most.
-- The center is the strongest covariate in the data but balanced between the arms; the grouping term and the sensitivity
-  analysis show that it changes nothing of the result.
-- Age is strongly associated with the disease, and 16 controls are younger than any patient. Adjusting for age keeps the size of
-  the strongest changes but reduces the significant composition changes from 12 to 5 and the expression shifts from 20 to 16;
-  the lungs of the common age range give the same adjusted result, and some unadjusted results (the T-cell loading, the T-cell
-  and lymphatic shifts) came from the youngest controls.
-- IPF and the other interstitial lung diseases differ at most slightly: three cell types in composition at the edge of
-  significance, no expression shift.
-
-## Session info
-
-```{r session-info}
-sessionInfo()
-```
+- PF against control, with permutations within centers and adjustment for sex: loss of the AT1 and AT2 cells and of endothelium, expansion
+  of the basal, `KRT5-KRT17+` and secretory cells, and expression shifts in 22 of 25 populations.
+- The center is the strongest covariate in the data but balanced between the arms, and changes nothing of the result.
+- Adjusting for age keeps the strongest changes but makes fewer significant; the lungs of the common age range give the same
+  adjusted result, and some unadjusted results came from the youngest controls.
+- IPF and the other interstitial lung diseases differ at most slightly.

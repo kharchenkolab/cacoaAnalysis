@@ -1,25 +1,25 @@
 # Pulmonary fibrosis: IPF against control lungs (Habermann et al. 2020)
 
 Habermann et al. (2020, Science Advances) profiled lungs of pulmonary fibrosis patients and of organ donors by scRNA-seq. As in the
-Cacoa preprint, the idiopathic pulmonary fibrosis (IPF) lungs and the controls are kept: 22 samples (12 IPF, 10 control) and about
+Cacoa preprint, we keep the idiopathic pulmonary fibrosis (IPF) lungs and the controls: 22 samples (12 IPF, 10 control) and about
 89,000 cells in 31 populations of the paper's annotation. The lungs were processed at two sites. The R version of this notebook
 (`pf_cacoa.Rmd`) runs the same analyses on the same input.
 
 What this notebook shows beyond the quick start:
 
-- a covariate that **cannot** be adjusted for: the age is almost aliased with the diagnosis, and the model report says what an
-  adjustment would rest on;
-- a covariate that is strong in the data but harmless: the processing site, balanced between the arms;
-- the dependence of the **cluster-free maps on the cell graph**: on the alignment graph of the preprint the density map misses
-  populations that some lungs lack, on a Harmony graph of the same cells it finds them;
+- a covariate that **cannot** be adjusted for: age is almost aliased with the diagnosis;
+- a covariate that is strong in the data but balanced between the arms: the processing site, with the results without and with adjustment for it side by side;
+- the dependence of the **cluster-free maps on the cell graph**: the density map on the preprint's alignment graph and on a
+  Harmony graph of the same cells;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.
 
 
 ```python
 import anndata
 import pandas as pd
+import matplotlib.pyplot as plt
 from cacoa import tl, pl
-N_CORES, N_PERM = 16, 999
+N_CORES, N_PERM = 8, 999
 ```
 
 ## Initialization
@@ -34,23 +34,6 @@ adata = anndata.read_h5ad("pf_inputs.h5ad")
 meta = adata.uns["sample_meta"]
 meta["Diagnosis"] = pd.Categorical(meta["Diagnosis"], ['Control', 'IPF'])   # the reference first: as R, for the colors and the contrast
 adata.obs["Diagnosis"] = pd.Categorical(adata.obs["sample"].map(meta["Diagnosis"]).astype(str), ['Control', 'IPF'])
-adata
-```
-
-
-
-
-    AnnData object with n_obs × n_vars = 89326 × 24457
-        obs: 'sample', 'cell_type', 'Diagnosis'
-        uns: 'sample_meta', 'source'
-        obsm: 'X_umap', 'X_umap_harmony'
-        obsp: 'connectivities', 'connectivities_harmony'
-        layers: None (.X)
-
-
-
-
-```python
 meta
 ```
 
@@ -448,15 +431,17 @@ pl.embeddings(adata, ["cell_type", "Diagnosis"], titles=["cell type", "diagnosis
 
 
     
-![png](pf_cacoa_files/output_5_0.png)
+![png](pf_cacoa_files/output_4_0.png)
     
 
+
+IPF cells dominate the ciliated and secretory epithelium, control cells the AT2 cells and part of the macrophages.
 
 ## The model
 
 ### The design
 
-The associations between the covariates (the tested one framed) and their balance between the two arms:
+The associations between the covariates (the tested one framed) and their balance between the arms:
 
 
 ```python
@@ -485,8 +470,8 @@ are balanced between the arms.
 
 ### What the covariates explain
 
-The covariate screen tests each covariate against the sample-to-sample expression distances of every cell type, alone and
-adjusted for the others:
+Here we test each covariate against the sample-to-sample expression distances of every cell type, alone and adjusted for the
+others:
 
 
 ```python
@@ -512,8 +497,8 @@ pl.covariate_summary(screen, mode="marginal");
     
 
 
-The variance partition: the part of the between-sample variation only the diagnosis, the site or the age explains, and the shared
-part.
+The processing site is the strongest covariate, followed by the mitochondrial fraction, the diagnosis and age. The variance
+partition splits the between-sample variation into the parts only the diagnosis, the site or age explain, and the shared part:
 
 
 ```python
@@ -527,7 +512,19 @@ pl.variance_partition(parts);
     
 
 
-The sample maps: the samples in two dimensions (MDS of their distances), for all cell types together and for the composition.
+The sample maps (MDS of the sample distances) for one cell type, all cell types together, and the composition:
+
+
+```python
+D_tat2 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="Transitional AT2")
+pl.sample_map(D_tat2, meta, color_by="Processing_site", shape_by="Diagnosis", title="Transitional AT2");
+```
+
+
+    
+![png](pf_cacoa_files/output_15_0.png)
+    
+
 
 
 ```python
@@ -537,7 +534,7 @@ pl.sample_map(D, meta, color_by="Diagnosis", shape_by="Processing_site", title="
 
 
     
-![png](pf_cacoa_files/output_15_0.png)
+![png](pf_cacoa_files/output_16_0.png)
     
 
 
@@ -549,11 +546,11 @@ pl.sample_map(Dc, meta, color_by="Diagnosis", shape_by="Processing_site", title=
 
 
     
-![png](pf_cacoa_files/output_16_0.png)
+![png](pf_cacoa_files/output_17_0.png)
     
 
 
-Colored by the age, the samples order along the same axis as the diagnosis: the aliasing again.
+Colored by age, the samples order along the same axis as the diagnosis:
 
 
 ```python
@@ -562,12 +559,11 @@ pl.sample_map(D, meta, color_by="Age", shape_by="Diagnosis", title="all cell typ
 
 
     
-![png](pf_cacoa_files/output_18_0.png)
+![png](pf_cacoa_files/output_19_0.png)
     
 
 
-Metadata separation: every usable column of the sample table against the expression distances combined over all cell types
-(the screen's "all cell types" row, each column alone).
+Metadata separation tests every usable column of the sample table on the distances combined over all cell types:
 
 
 ```python
@@ -577,13 +573,13 @@ pl.metadata_separation(sep);
 
 
     
-![png](pf_cacoa_files/output_20_0.png)
+![png](pf_cacoa_files/output_21_0.png)
     
 
 
 ### Setting the model
 
-The model contains the diagnosis only; every analysis below takes it in place of a formula.
+The model tests the diagnosis. Below, each main result is shown next to the same analysis adjusted for the processing site.
 
 
 ```python
@@ -602,7 +598,7 @@ model
 
 
 
-Could the age be adjusted for? The age-adjusted model's report:
+Age cannot be added. The report of the age-adjusted model:
 
 
 ```python
@@ -621,29 +617,50 @@ tl.set_model(adata, "~ Diagnosis + Age", "Diagnosis", sample_meta=meta)
 
 
 
-Adjusted for age, the IPF effect would be estimated from a straight-line age trend continued beyond the controls' ages (11 of
-the 12 IPF lungs are older than every control). The notebook keeps the diagnosis-only model; the age-adjusted fit appears in the
-robustness section as a check.
+11 of the 12 IPF lungs are older than every control: adjusted for age, the IPF effect would rest on a straight-line age trend extrapolated beyond the controls' ages.
 
 ## Composition
 
 ### Cluster-based
 
+Here we estimate the change of each cell type's proportion without and with adjustment for the processing site:
+
 
 ```python
 comp = tl.composition(adata, model, n_randomizations=N_PERM)
-pl.composition(comp);
+comp_site = tl.composition(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, n_randomizations=N_PERM)
+```
+
+
+```python
+fig, axs = plt.subplots(1, 2, figsize=(15, 10))
+pl.composition(comp, title="~ Diagnosis", ax=axs[0], show=False)
+pl.composition(comp_site, title="~ Diagnosis + Processing_site", ax=axs[1]);
 ```
 
 
     
-![png](pf_cacoa_files/output_27_0.png)
+![png](pf_cacoa_files/output_29_0.png)
     
 
 
-Five epithelial populations change (filled points, adjusted p < 0.05): the basal, `SCGB3A2+` and aberrant basaloid
-`KRT5-/KRT17+` cells expand in IPF, the AT1 and transitional AT2 cells contract. The alveolar epithelium is lost and airway-type
-epithelium takes its place, as in the paper. The contrast tree and the predicted proportions are two other views of the same fit:
+The basal, `SCGB3A2+` and aberrant basaloid `KRT5-/KRT17+` cells expand in IPF, the AT1 and transitional AT2 cells contract.
+Adjusting for the site changes neither the loadings nor which cell types are significant.
+
+The samples behind the loadings (open symbols: samples without cells of the type):
+
+
+```python
+pl.composition_samples(comp, n_top=8, ncols=4, shape_by="Gender", sample_meta=meta);
+```
+
+
+    
+![png](pf_cacoa_files/output_31_0.png)
+    
+
+
+The contrast tree and the predicted proportions are two other views of the same fit:
 
 
 ```python
@@ -652,7 +669,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](pf_cacoa_files/output_29_0.png)
+![png](pf_cacoa_files/output_33_0.png)
     
 
 
@@ -663,7 +680,7 @@ pl.predicted_composition(comp);
 
 
     
-![png](pf_cacoa_files/output_30_0.png)
+![png](pf_cacoa_files/output_34_0.png)
     
 
 
@@ -680,63 +697,83 @@ pl.density_map(adata, dm);
 
 
     
-![png](pf_cacoa_files/output_32_0.png)
+![png](pf_cacoa_files/output_36_0.png)
     
 
 
-No region passes the threshold (no outlines), although the composition calls the basal, `SCGB3A2+`, `KRT5-/KRT17+`, AT1 and
-transitional AT2 changes clearly. The map points the right way, but the per-cell effects are far smaller than the compositional
-fold changes.
-
 #### The map depends on the graph
 
-On the preprint's alignment graph the map points the right way but calls little: the alignment links each lung's cells to
-populations that lung lacks, so a neighborhood of an IPF-emergent population spreads into other cell types. The same test on the
-Harmony graph of the same cells (`graph_key`, `basis`):
+On the preprint's alignment graph the map detects little: the alignment links each lung's cells to populations that lung lacks, so
+the neighborhood of an IPF-emergent population spreads into other cell types. Here we run the same test on the Harmony graph of the
+same cells (`graph_key`, `basis`), without and with adjustment for the processing site:
 
 
 ```python
 dm_h = tl.density_map(adata, model, graph_key="connectivities_harmony", n_permutations=N_PERM, n_cores=N_CORES)
-pl.density_map(adata, dm_h, basis="X_umap_harmony");
+dm_h_site = tl.density_map(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, graph_key="connectivities_harmony",
+                           n_permutations=N_PERM, n_cores=N_CORES)
+```
+
+
+```python
+fig, axs = plt.subplots(1, 3, figsize=(18, 5.5))
+pl.density_map(adata, dm, panels=("z_adj",), ax=axs[0], titles=["Conos graph, ~ Diagnosis"], show=False)
+pl.density_map(adata, dm_h, panels=("z_adj",), basis="X_umap_harmony", ax=axs[1], titles=["Harmony graph, ~ Diagnosis"], show=False)
+pl.density_map(adata, dm_h_site, panels=("z_adj",), basis="X_umap_harmony", group_key=None, ax=axs[2],
+               titles=["Harmony graph, ~ Diagnosis + Processing_site"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_35_0.png)
+![png](pf_cacoa_files/output_39_0.png)
     
 
 
-On the Harmony graph the map calls the region of the basal, `KRT5-/KRT17+` and `SCGB3A2+` cells, in agreement with the
-composition, and two small myeloid regions (part of the dendritic cells and a group of macrophages) that the composition, working
-on whole cell types, does not see. A cluster-free map is only as good as the graph: a graph that integrates samples aggressively
-can hide a population that only some samples have.
+On the Harmony graph the map detects a significant region of the basal, `KRT5-/KRT17+` and `SCGB3A2+` cells, in agreement with the
+composition; the site adjustment leaves these regions significant.
 
 ## Expression shifts
 
 ### Cluster-based
 
-The size of each cell type's shift from the distance model, its significance from gsd; the margin counts the genes changed at a
-gene-level FDR of 10 %.
+The size of each cell type's shift comes from the distance model, its significance from gsd; the margin counts the genes changed at
+a gene-level FDR of 10 %. Here we fit the model without and with adjustment for the processing site:
 
 
 ```python
 gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
 sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
+gs_site = tl.expression_shifts(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, n_permutations=N_PERM)
+sh_site = tl.expression_shifts(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, statistic="distance",
+                               n_permutations=N_PERM, min_samp_per_level=2)
+```
+
+
+```python
 pl.expression_shifts(sh, gsd=gs);
 ```
 
 
     
-![png](pf_cacoa_files/output_38_0.png)
+![png](pf_cacoa_files/output_43_0.png)
     
 
 
-The genes behind the shifts of the cell types that change most (dots: changed at a gene-level FDR of 10 %, size |z|, color the
-log2 fold change):
 
-18 of the 30 tested cell types shift significantly (R: 19; the fibroblasts are at the threshold, adjusted p 0.052 here). The
-largest shifts are in the epithelium and the endothelium; the stromal and myeloid populations shift less, the lymphocytes not at
-all.
+```python
+fig, axs = plt.subplots(1, 2, figsize=(16, 8))
+pl.expression_shifts(sh, gsd=gs, show_genes=False, title="~ Diagnosis", ax=axs[0], show=False)
+pl.expression_shifts(sh_site, gsd=gs_site, show_genes=False, title="~ Diagnosis + Processing_site", ax=axs[1]);
+```
+
+
+    
+![png](pf_cacoa_files/output_44_0.png)
+    
+
+
+Most epithelial populations and the endothelium shift, the lymphocytes do not; the site-adjusted fit gives the same order.
+The genes behind the largest shifts (dots: changed at a gene-level FDR of 10 %, size |z|, color the log2 fold change):
 
 
 ```python
@@ -745,7 +782,7 @@ pl.shift_genes(gs);
 
 
     
-![png](pf_cacoa_files/output_41_0.png)
+![png](pf_cacoa_files/output_46_0.png)
     
 
 
@@ -758,7 +795,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](pf_cacoa_files/output_43_0.png)
+![png](pf_cacoa_files/output_48_0.png)
     
 
 
@@ -769,28 +806,47 @@ pl.shift_detail(sh, "Transitional AT2", meta);
 
 
     
-![png](pf_cacoa_files/output_44_0.png)
+![png](pf_cacoa_files/output_49_0.png)
     
 
 
 ### Cluster-free
 
-`keep_genes=True` keeps the per-gene evidence of the map, for the gene programs below.
+Here we compute the expression-shift map without adjustment for the site, keeping the per-gene evidence (`keep_genes=True`) for the gene
+programs below, and with the site-adjusted model:
 
 
 ```python
 sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
+sm_site = tl.shift_map(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)
+```
+
+
+```python
 pl.shift_map(adata, sm);
 ```
 
 
     
-![png](pf_cacoa_files/output_47_0.png)
+![png](pf_cacoa_files/output_52_0.png)
     
 
 
-Per cell type, both maps are summarized by a group-level permutation test of the type's mean statistic (the label gives the
-share of the type's cells called):
+
+```python
+fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
+pl.shift_map(adata, sm, panels=("z_adj",), ax=axs[0], titles=["~ Diagnosis"], show=False)
+pl.shift_map(adata, sm_site, panels=("z_adj",), group_key=None, ax=axs[1], titles=["~ Diagnosis + Processing_site"]);
+```
+
+
+    
+![png](pf_cacoa_files/output_53_0.png)
+    
+
+
+The map agrees with the cluster-based result and extends it to the `KRT5-/KRT17+` cells and the disease-associated fibroblast
+states, untestable per cell type; the site adjustment does not change it. Per cell type, the group test of each map:
 
 
 ```python
@@ -800,46 +856,41 @@ pl.map_summary_plot(adata, sm);
 
 
     
-![png](pf_cacoa_files/output_49_0.png)
+![png](pf_cacoa_files/output_55_0.png)
     
 
 
 
     
-![png](pf_cacoa_files/output_49_1.png)
+![png](pf_cacoa_files/output_55_1.png)
     
 
-
-The density map calls no cell type on this graph. The shift map calls 25 of the 31 cell types (R: 26), most of them in nearly
-all of their cells; the T, NK and B cells, the mast cells, the plasmacytoid dendritic cells and the proliferating T cells are not
-called.
 
 #### Gene programs
 
-Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
-changes over the cells. Each program has a score per cell and member genes; programs found and described on the same data are
-descriptive. The 1,000 genes changed in the most cells are clustered (`max_genes`): genes changed in only a few cells add noise
-rather than structure. Python clusters the genes by the precision-weighted correlation of their changes and scores the programs by
-the precision-weighted mean change, so its programs are not those of R's `estimateGenePrograms()`; the broad picture is the same.
+Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
+cells and cluster their effects (log fold changes) by their correlation over the cells, each cell weighted by the precision of
+its estimate, into 10 programs (as in R). Clustering the effects rather than the z-scores keeps the statistical power, which is
+high for every gene in well-sampled regions, out of the similarity. The programs are numbered from the most localized (program 1)
+to the broadest; they are found and described on the same data, so they are descriptive.
 
 
 ```python
-programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000, n_programs=15)
+programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000)
 pl.program_scores(adata, programs);
 ```
 
 
     
-![png](pf_cacoa_files/output_52_0.png)
+![png](pf_cacoa_files/output_57_0.png)
     
 
 
-The first programs are broad: P1 and P2 are up in IPF in most populations, P3 and P4 down outside the epithelium. The genes
-of each program, changed in the largest share of the cells first:
+Per program, its genes most correlated with the program's score:
 
 
 ```python
-programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).groupby("program").head(8)
+programs.top_genes()
 ```
 
 
@@ -863,104 +914,94 @@ programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).gr
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>gene</th>
+      <th>n_genes</th>
+      <th>localization</th>
+      <th>top_genes</th>
+    </tr>
+    <tr>
       <th>program</th>
-      <th>cell_frac</th>
-      <th>mean_abs_z</th>
+      <th></th>
+      <th></th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>0</th>
-      <td>HIST1H1E</td>
-      <td>P1</td>
-      <td>0.931744</td>
-      <td>4.100913</td>
+      <th>P1</th>
+      <td>54</td>
+      <td>0.9504</td>
+      <td>MATR3.1, CDS2, ZCCHC7, RIN2, RNF13, RARRES1</td>
     </tr>
     <tr>
-      <th>1</th>
-      <td>RBM3</td>
-      <td>P1</td>
-      <td>0.911672</td>
-      <td>3.808501</td>
+      <th>P2</th>
+      <td>124</td>
+      <td>0.9503</td>
+      <td>FAM173A, ZDHHC12, DCTN2, TLN1, CCDC124, SPPL2A</td>
     </tr>
     <tr>
-      <th>3</th>
-      <td>MLEC</td>
-      <td>P1</td>
-      <td>0.843338</td>
-      <td>3.544008</td>
+      <th>P3</th>
+      <td>99</td>
+      <td>0.7110</td>
+      <td>IRS2, MAP3K5, TMEM63A, STOM, DPYD, RAB8A</td>
     </tr>
     <tr>
-      <th>8</th>
-      <td>TYMP</td>
-      <td>P1</td>
-      <td>0.824351</td>
-      <td>3.540800</td>
+      <th>P4</th>
+      <td>109</td>
+      <td>0.6787</td>
+      <td>TRIM22, FCGR2A, CTNNB1, PHLDA3, AKR1B1, B4GALT1</td>
     </tr>
     <tr>
-      <th>11</th>
-      <td>CFL1</td>
-      <td>P1</td>
-      <td>0.779919</td>
-      <td>3.380710</td>
+      <th>P5</th>
+      <td>86</td>
+      <td>0.5850</td>
+      <td>ZMAT3, ABCC3, RRBP1, PDLIM4, MPZL2, RRS1</td>
     </tr>
     <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
+      <th>P6</th>
+      <td>76</td>
+      <td>0.3738</td>
+      <td>TAZ, FLI1, ARRB1, RNPC3, CDKN1B, USF1</td>
     </tr>
     <tr>
-      <th>268</th>
-      <td>QSOX1</td>
-      <td>P9</td>
-      <td>0.577760</td>
-      <td>2.665833</td>
+      <th>P7</th>
+      <td>189</td>
+      <td>0.3449</td>
+      <td>SLC7A7, SARAF, UBXN1, EIF1, DBNDD2, PHF3</td>
     </tr>
     <tr>
-      <th>427</th>
-      <td>RBL2</td>
-      <td>P9</td>
-      <td>0.537884</td>
-      <td>2.427976</td>
+      <th>P8</th>
+      <td>128</td>
+      <td>0.3423</td>
+      <td>MMP7, SAA1, GCLC, MT1X, PLPP5, CYBA</td>
     </tr>
     <tr>
-      <th>453</th>
-      <td>FLYWCH2</td>
-      <td>P9</td>
-      <td>0.532824</td>
-      <td>2.627944</td>
+      <th>P9</th>
+      <td>67</td>
+      <td>0.3365</td>
+      <td>C15orf48, PRDX1, G0S2, METTL1, IFI6, LIMS1</td>
     </tr>
     <tr>
-      <th>472</th>
-      <td>DECR1</td>
-      <td>P9</td>
-      <td>0.528446</td>
-      <td>2.203423</td>
-    </tr>
-    <tr>
-      <th>482</th>
-      <td>PIGH</td>
-      <td>P9</td>
-      <td>0.526666</td>
-      <td>2.290622</td>
+      <th>P10</th>
+      <td>68</td>
+      <td>0.1842</td>
+      <td>LDHA, ANKH, MANF, PFN1, CDC42, FAM107B</td>
     </tr>
   </tbody>
 </table>
-<p>120 rows × 4 columns</p>
 </div>
 
+Most programs span several cell types and split along the compartments of the lung. P2 is higher in the IPF macrophages, ciliated
+and secretory cells and lower in the monocytes, the T cells and the AT2 cells (`FAM173A`, `TLN1`); P1 and P2 are tied in
+localization and come in the opposite order in R. P3 and P4 are higher in the IPF epithelium, P3 lower in the immune and
+endothelial cells, P4 lower in the macrophages. P8 rises in the epithelium and the macrophages and holds `MMP7`, a marker of IPF,
+with `SAA1` and the metallothionein `MT1X`. P6 and P7 are lower in IPF, the first most in the T cells, the second in the monocytes
+and macrophages; P9 is higher there (`C15orf48`, `G0S2`, `IFI6`).
 
-
-As in R, 15 programs (`n_programs`; None chooses the number by the silhouette).
-
-The split-sample test finds programs on a random half of the samples and tests each one on the other half:
+To test the programs, the split-sample test finds them on a random half of the samples and tests each on the other half:
 
 
 ```python
-split = tl.gene_program_split_test(adata, model, n_programs=8, n_cores=N_CORES, scale=sm.scale if sm.scale is not None else 0.05)
+split = tl.gene_program_split_test(adata, model, n_programs=8, n_permutations=N_PERM, n_cores=N_CORES)
 split.summary
 ```
 
@@ -1003,81 +1044,80 @@ split.summary
   <tbody>
     <tr>
       <th>P1</th>
-      <td>227</td>
-      <td>35453</td>
-      <td>0.424139</td>
-      <td>1.510359</td>
+      <td>127</td>
+      <td>29060</td>
+      <td>0.623675</td>
+      <td>1.918685</td>
       <td>0.005</td>
     </tr>
     <tr>
       <th>P2</th>
-      <td>155</td>
-      <td>35453</td>
-      <td>0.303303</td>
-      <td>1.263837</td>
-      <td>0.005</td>
+      <td>104</td>
+      <td>29060</td>
+      <td>0.708121</td>
+      <td>2.377245</td>
+      <td>0.003</td>
     </tr>
     <tr>
       <th>P3</th>
-      <td>131</td>
-      <td>35453</td>
-      <td>0.568950</td>
-      <td>1.987008</td>
-      <td>0.005</td>
+      <td>108</td>
+      <td>29060</td>
+      <td>0.944597</td>
+      <td>2.779574</td>
+      <td>0.003</td>
     </tr>
     <tr>
       <th>P4</th>
-      <td>43</td>
-      <td>35453</td>
-      <td>0.379799</td>
-      <td>1.529278</td>
-      <td>0.005</td>
+      <td>110</td>
+      <td>29060</td>
+      <td>0.830145</td>
+      <td>2.088761</td>
+      <td>0.003</td>
     </tr>
     <tr>
       <th>P5</th>
-      <td>186</td>
-      <td>35453</td>
-      <td>0.516825</td>
-      <td>1.882743</td>
-      <td>0.005</td>
+      <td>139</td>
+      <td>29060</td>
+      <td>0.727632</td>
+      <td>1.982539</td>
+      <td>0.003</td>
     </tr>
     <tr>
       <th>P6</th>
-      <td>85</td>
-      <td>35453</td>
-      <td>0.424139</td>
-      <td>1.522838</td>
-      <td>0.005</td>
+      <td>203</td>
+      <td>29060</td>
+      <td>0.491535</td>
+      <td>1.822927</td>
+      <td>0.003</td>
     </tr>
     <tr>
       <th>P7</th>
-      <td>82</td>
-      <td>35453</td>
-      <td>0.374750</td>
-      <td>1.240662</td>
-      <td>0.010</td>
+      <td>132</td>
+      <td>29060</td>
+      <td>0.250413</td>
+      <td>1.444042</td>
+      <td>0.003</td>
     </tr>
     <tr>
       <th>P8</th>
-      <td>91</td>
-      <td>35453</td>
-      <td>0.484811</td>
-      <td>1.612771</td>
-      <td>0.005</td>
+      <td>77</td>
+      <td>29060</td>
+      <td>0.069270</td>
+      <td>1.071110</td>
+      <td>0.003</td>
     </tr>
   </tbody>
 </table>
 </div>
 
-
-
-All eight programs found on the discovery half replicate on the test half: a group-level p-value of 0.005 for each, and
-calls in 10-50 % of the tested cells.
+All eight programs found on the discovery half have a group-level p-value of 0.005 or less on the test half (`group_p_min`); most
+are also called cell by cell in a large part of the map (`called`, 7-94 % of the tested cells). R draws the same halves and finds
+nearly the same programs.
 
 ## Differential expression and its function
 
-Differential expression asks which genes change, so that the change can be interpreted; its counts follow the statistical power,
-which is why the shift plot shows them only as a margin. Pseudobulk limma-voom on the same model:
+Differential expression asks which genes change, so that the change can be interpreted; its counts follow the statistical power.
+Here we run pseudobulk limma-voom on the same model:
 
 
 ```python
@@ -1262,7 +1302,7 @@ pl.de_counts(de);
 
 
     
-![png](pf_cacoa_files/output_60_0.png)
+![png](pf_cacoa_files/output_64_0.png)
     
 
 
@@ -1273,12 +1313,12 @@ pl.volcano(de, "Transitional AT2");
 
 
     
-![png](pf_cacoa_files/output_61_0.png)
+![png](pf_cacoa_files/output_65_0.png)
     
 
 
 Gene-set enrichment: GSEA of the GO biological processes (MSigDB, downloaded once) on the genes ranked by their signed DE
-z-score, one column per cell type (red: up in IPF).
+z-score; terms grouped by their words, one column per cell type (color: mean NES; size: share of the group's sets significant).
 
 
 ```python
@@ -1288,46 +1328,21 @@ pl.enrichment(enr);
 
 
     
-![png](pf_cacoa_files/output_63_0.png)
+![png](pf_cacoa_files/output_67_0.png)
     
 
-
-Up in IPF (red) are adhesion, migration, morphogenesis and tissue-remodeling terms, strongest in the AT2, transitional AT2,
-ciliated and myofibroblast columns. Down in IPF (blue) are cytoplasmic translation and mitochondrial respiration (ATP synthesis,
-NADH dehydrogenase) terms in the epithelium and the fibroblasts. R's notebook shows the same with fgsea.
 
 ## Robustness
 
-How much each sample moves each shift when it is left out:
+### Single samples
+
+The fit diagnostics show, for each sample and cell type, how far the sample lies from the fit (left) and how much leaving it out
+moves the estimate (right). Patterns to look for: a row with many dark tiles (one sample driving several results), a column (a
+cell type fit poorly), or rows of one color leaning the same way (a covariate missing from the model).
 
 
 ```python
-pl.sample_influence(sh, meta);
-```
-
-
-    
-![png](pf_cacoa_files/output_66_0.png)
-    
-
-
-The fit diagnostics: each sample's residual in each cell type and its influence on the estimate, for the shifts and the
-composition.
-
-
-```python
-pl.fit_diagnostics(sh, meta);
-```
-
-
-    
-![png](pf_cacoa_files/output_68_0.png)
-    
-
-
-
-```python
-pl.fit_diagnostics(comp, meta);
+pl.fit_diagnostics(sh, meta, variable="Processing_site");
 ```
 
 
@@ -1336,7 +1351,22 @@ pl.fit_diagnostics(comp, meta);
     
 
 
-The sample distances left after the diagnosis is removed, colored by covariates the model leaves out:
+The TGen samples lie somewhat further from the fit than the Vanderbilt samples: the site adds spread within the arms, which the
+balanced design absorbs. One TGen lung, THD0005, moves several shifts at once by about one standard error.
+
+
+```python
+pl.fit_diagnostics(comp, meta, variable="Processing_site");
+```
+
+
+    
+![png](pf_cacoa_files/output_71_0.png)
+    
+
+
+For the composition the residuals are scattered without a site pattern. The sample distances left after the diagnosis is
+removed, colored by covariates not included in the model:
 
 
 ```python
@@ -1347,26 +1377,25 @@ for col in ["Processing_site", "Tobacco", "Age"]:
 
 
     
-![png](pf_cacoa_files/output_71_0.png)
+![png](pf_cacoa_files/output_73_0.png)
     
 
 
 
     
-![png](pf_cacoa_files/output_71_1.png)
+![png](pf_cacoa_files/output_73_1.png)
     
 
 
 
     
-![png](pf_cacoa_files/output_71_2.png)
+![png](pf_cacoa_files/output_73_2.png)
     
 
 
-The processing site still structures the residual distances (adjusted R² 0.10): it is balanced between the arms, so it widens
-the within-arm spread without biasing the comparison. Smoking and the age do not.
+### Other models
 
-The shifts refitted under alternative adjustment sets:
+Here we refit the shifts under alternative adjustment sets:
 
 
 ```python
@@ -1378,12 +1407,13 @@ pl.sensitivity(sens);
 
 
     
-![png](pf_cacoa_files/output_74_0.png)
+![png](pf_cacoa_files/output_75_0.png)
     
 
 
-Adjusting for the site keeps the picture; adjusting for the age leaves almost nothing significant. That is not evidence that the
-IPF effect is an age effect: with this design, "IPF at equal age" is estimated from almost no information.
+Adjusting for the site keeps the picture; adjusting for age leaves almost nothing significant. That is not evidence that the
+IPF effect is an age effect: with this design, "IPF at equal age" is estimated from almost no information. The same check for the
+composition:
 
 
 ```python
@@ -1394,38 +1424,15 @@ pl.sensitivity(csens);
 
 
     
-![png](pf_cacoa_files/output_76_0.png)
+![png](pf_cacoa_files/output_77_0.png)
     
 
 
-The AT1, basal and `SCGB3A2+` loadings are stable: significant with the site and with the mitochondrial fraction in the model,
-and not with the age, for the same reason as above.
-
 ## Summary
 
-- IPF lung differs from control lung in expression in most epithelial populations and the endothelium, not in the lymphocytes
-  (18 of 30 cell types shift).
-- The composition shows the expansion of the basal, secretory and aberrant basaloid epithelium and the loss of AT1 and
-  transitional AT2 cells.
+- IPF lung differs from control lung in expression in most epithelial populations and the endothelium, not in the lymphocytes.
+- The composition shows the expansion of basal, secretory and aberrant basaloid epithelium and the loss of AT1 cells.
+- The processing site is the strongest covariate but balanced between the arms: the results with and without adjustment for it agree.
 - The density map depends on the graph: on the preprint's alignment it misses the IPF-emergent populations, on a Harmony graph it
   finds them.
-- The processing site is strong in the data but balanced; the age is aliased with the diagnosis and cannot be adjusted for.
-- The gene programs are broad and replicate on held-out samples; enrichment points to adhesion and migration up, translation and
-  respiration down in IPF.
-
-
-```python
-import importlib.metadata as im
-{m: im.version(m) for m in ["cacoa", "numpy", "pandas", "scipy", "anndata"]}
-```
-
-
-
-
-    {'cacoa': '0.0.1',
-     'numpy': '2.5.5',
-     'pandas': '3.1.1',
-     'scipy': '1.18.1',
-     'anndata': '0.13.4'}
-
-
+- Age is aliased with the diagnosis and cannot be adjusted for.

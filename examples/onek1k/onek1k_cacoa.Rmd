@@ -24,12 +24,11 @@ The 200 donors come from 70 pools of one to seven donors.
 
 What this notebook shows beyond the quick start:
 
-- a **continuous tested variable**: age, tested as a slope and reported per decade (`numeric.step = 10`), instead of a
-  comparison of two groups;
-- a **grouping term** for the processing pool, `(1 | pool)`: age is compared only among donors processed together, because the
-  pools are associated with age;
-- what is lost when the age is cut into two groups, and what a pool costs when it is fitted as a factor;
-- a large cohort with small effects: 200 donors give power to changes that no single donor shows.
+- a **continuous tested variable**: age, tested as a slope and reported per decade (`numeric.step = 10`);
+- a **grouping term** for the processing pool, `(1 | pool)`: age is compared only among donors processed together;
+- how to find what structures the samples when the sample map shows groups that the tested variable does not explain (here:
+  the processing pools, through sequencing depth);
+- what is lost when age is cut into two groups, and what a pool costs when it is fitted as a factor.
 
 ```{r libs}
 library(cacoa)
@@ -38,8 +37,8 @@ library(cacoa)
 ## Initialization
 
 `prepare_onek1k_inputs.R` (next to this notebook) builds the input from a Harmony-aligned Seurat object of the 200 donors
-(`prepare_onek1k_harmony.R`): the raw counts, the cell annotation, the kNN graph and UMAP, and the donor table (age, sex, pool,
-the number of cells per donor in this object, the number before the subsampling to 800, and the number in the pool's name).
+(`prepare_onek1k_harmony.R`): the raw counts, the cell annotation, the kNN graph and UMAP, and the donor table (age, sex, pool and
+its number, the number of cells per donor, and the median UMI and gene counts per cell of each donor).
 
 ```{r load}
 d <- readRDS(params$inputs)
@@ -54,17 +53,18 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
 ```{r embedding, fig.width = 11, fig.height = 5}
-age.per.cell <- setNames(d$sample.meta[as.character(d$sample.per.cell), "age"], names(d$sample.per.cell))   # a number: a color gradient
-cowplot::plot_grid(cao$plotEmbedding(color.by = "cell.groups", title = "cell type", size = 0.1, alpha = 0.1, font.size = c(2, 3)),
-                   cao$plotEmbedding(colors = age.per.cell, title = "age", legend.title = "age", size = 0.1, alpha = 0.1), ncol = 2)
+cowplot::plot_grid(cao$plotEmbedding(color.by = "cell.groups", title = "cell type", size = 0.1, alpha = 0.1),
+                   cao$plotEmbedding(color.by = "age", title = "donor age", size = 0.1, alpha = 0.3), ncol = 2)
 ```
 
-The T and NK cells make up most of the cells, followed by the monocytes and B cells. Age is not visible on the embedding: the
-populations of old and young donors overlap.
+T and NK cells make up most of the cells. Cells of young and old donors overlap in most populations; the naive CD8 T cells come
+mostly from younger donors.
 
 ## The model
 
 ### The design
+
+Here we test the dependency on *age*, a continuous variable. The design check relates every column of the donor table to it:
 
 ```{r check-design}
 print(cao$checkDesign(test = "age"))
@@ -74,15 +74,20 @@ print(cao$checkDesign(test = "age"))
 cao$plotDesign("associations")
 ```
 
-Age and sex are not associated (the donors were drawn evenly over both), nor are the cell numbers. The pool has 70 levels for
-200 donors, so the design check sets it aside as a covariate; it enters the model below as a grouping term. The number in the
-pool's name is associated with age (0.30): older donors were processed in lower-numbered pools, so the pool is a candidate
-confounder.
+```{r plot-design-balance, fig.width = 11, fig.height = 6.5}
+cao$plotDesign("balance")
+```
+
+Age is balanced against sex and the cell numbers by the sampling of the donors. It is associated with the pool number (0.30):
+older donors were processed in earlier pools. The pool number is in turn associated with the sequencing depth (0.64). The pool
+itself (70 levels for 200 donors) cannot be a covariate; it enters the model as a grouping term.
 
 ### What the covariates explain
 
-```{r screen, message = TRUE}
-cao$screenCovariates(covariates = c("age", "sex", "n.cells", "n.cells.all"))
+The covariate screen tests each column against the between-donor distances of each cell type, alone and next to the others:
+
+```{r screen}
+cao$screenCovariates(covariates = c("age", "sex", "median.umi", "pool.number", "n.cells.all"))
 ```
 
 ```{r plot-screen, fig.width = 10, fig.height = 6}
@@ -93,17 +98,12 @@ cao$plotCovariateScreen()
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-The variance partition splits the between-donor variation of each cell type's expression into the parts that only age or only
-sex explains, the shared part and the rest:
+The variance partition splits each cell type's between-donor variation into the parts only age, only sex or only the sequencing
+depth explains:
 
 ```{r plot-varpart, fig.width = 10, fig.height = 5}
-cao$plotVariancePartition(c("age", "sex"))
+cao$plotVariancePartition(c("age", "sex", "median.umi"))
 ```
-
-Sex is associated with the expression of 16 of 19 cell types, age with 11, but both shares are small: sex explains up to about
-5 % of the between-donor variation (in the naive and central-memory CD4 T cells), age up to about 2 %. Age explains more of the
-composition (adjusted R² 0.06) than of the expression. Most of the variation between donors is explained by neither; an age
-effect can still be detected, because 200 donors give power to small, consistent changes.
 
 The sample maps place the donors by the distances between their profiles: of the naive CD8 T cells, of all cell types together,
 and of the composition.
@@ -115,84 +115,88 @@ cowplot::plot_grid(
   cao$plotSampleDistances(space = "composition", color.by = "age", shape.by = "sex"), ncol = 3)
 ```
 
-Metadata separation asks the same question of every column of the donor table at once, on the distances combined over all cell
-types:
+On the expression map (middle) the donors fall into two groups, which neither age nor sex explains. Colored by the sequencing
+depth and by the pool:
+
+```{r plot-sample-maps-depth, fig.width = 15, fig.height = 4.5}
+cowplot::plot_grid(
+  cao$plotSampleDistances(color.by = "median.umi", shape.by = "sex"),
+  cao$plotSampleDistances(color.by = "pool.number", shape.by = "sex"),
+  cao$plotSampleDistances(space = "composition", color.by = "median.umi", shape.by = "sex"), ncol = 3)
+```
+
+The two groups are the processing pools. Donors of the earlier pools (median pool 18) were sequenced deeper, about 3,900 UMIs
+per cell, than those of the later pools (median pool 55, about 2,500); the first axis of the expression map follows the depth
+(r = -0.76) and the pool number (0.69), not age (-0.11), and only 2 of the 70 pools have donors on both sides. The composition is
+not affected. The same structure in one view, every column of the donor table against the distances combined over all cell types:
 
 ```{r metadata-separation, fig.width = 7, fig.height = 4}
 cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-The pool separates the donors most (adjusted R² 0.26, with 69 parameters), followed by the pool number, sex and age: the donors
-processed together resemble each other.
+The pool and the depth separate the donors most. Because the earlier pools also hold older donors, a difference between pools
+could be taken for an age effect; the grouping term `(1 | pool)` prevents this, because the permutation test then exchanges ages
+only among donors of the same pool.
 
 ### Setting the model
 
-Age is the tested variable, adjusted for sex, with the pool as a grouping term. With a numeric tested variable the contrast is a
-step of `numeric.step` units: here 10 years, so the loadings and shifts below are changes per decade.
+Age is tested per decade (`numeric.step = 10`), adjusted for sex, with the pool as a grouping term:
 
 ```{r set-model}
 cao$setModel(~ age + sex + (1 | pool), test = "age", numeric.step = 10)
 cao$model
 ```
 
-Within the pools, the ages are exchanged among the donors; the pools of a single donor are exchanged as wholes among
-themselves, so a few donors keep their age in every relabeling.
-
 ## Composition
 
 ### Cluster-based
 
-The loadings are the change of each population's log proportion per decade, relative to a reference set of populations that do
-not change among themselves:
+Here we estimate the change of each population's log proportion per decade, relative to the populations that do not change:
 
-```{r composition, fig.width = 8, fig.height = 7.5, message = TRUE}
+```{r composition, fig.width = 8, fig.height = 7.5}
 cao$estimateComposition()
 cao$plotComposition()
 ```
 
-Six populations change: the naive CD8 T cells decline most (1.5-fold per decade relative to the reference populations), the naive
-CD4 T cells decline, and the CD16 monocytes, cytotoxic CD4 T cells, NK cells and effector-memory CD8 T cells increase.
+Six populations change with age: naive CD8 T cells decline most (1.5-fold per decade), naive CD4 T cells decline, and CD16
+monocytes, cytotoxic CD4 T cells, NK cells and effector-memory CD8 T cells expand.
 
 ```{r contrast-tree, fig.width = 11, fig.height = 7}
 cao$plotContrastTree()
 ```
 
-The contrast tree explains the change with as few balances as possible. The first split (+0.28 per decade, 54 % of the change)
-separates the populations that decline with age from those that increase; within the declining side, the naive CD8 T cells
-separate from the rest (+0.48, 27 %): their decline is the largest single component.
+The first split of the contrast tree separates the declining from the expanding populations; the naive CD8 T cells are the
+largest single component.
 
-With a continuous variable, the donors' own proportions are drawn against the age:
+The donors' own proportions against their age:
 
 ```{r composition-samples, fig.width = 13, fig.height = 8.5}
-cao$plotCompositionSamples(n.top = 8)
+cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
-The naive CD8 fraction falls from about 10 % of the cells in donors in their twenties to 1-2 % above 70, with a wide spread at
-every age; for the populations that increase, the trend is shallower than the spread between donors of the same age.
+The naive CD8 fraction falls from about 10 % of the cells in the twenties to 1-2 % above 70, with a wide spread at every age.
 
 ### Cluster-free
 
-The density map asks the composition question without the annotation, in diffusion neighborhoods of the cell graph: the change of
-the density per decade (log2), its z-score and the adjusted z-score.
+The density map asks the same question without the annotation, in diffusion neighborhoods of the cell graph:
 
-```{r density, fig.width = 15, fig.height = 5, message = TRUE}
+```{r density, fig.width = 13, fig.height = 4.6}
 cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-The map calls one region: most of the naive CD8 T cells, which lose density with age (outlined). The other changes of the
-composition are spread over whole populations and are smaller per cell; the per-type summary below picks them up.
+The map finds a significant loss of density with age in most of the naive CD8 T cells. The other changes are spread over whole
+populations and are small per cell; the per-type summary below picks them up.
 
 ## Expression shifts
 
 ### Cluster-based
 
-For each cell type, the size of the shift comes from the distances between the donors' pseudobulk profiles (per decade, relative
-to the spread between donors of the same age), its significance from gsd, which sums the per-gene changes against a
-sampling-noise model. The margin counts the genes changed at a gene-level FDR of 10 %.
+Here we estimate, for each cell type, the expression shift per decade (relative to the spread between donors of the same age)
+and test it with gsd:
 
-```{r shifts, message = TRUE}
+```{r shifts}
 cao$estimateExpressionShifts()
 ```
 
@@ -200,51 +204,44 @@ cao$estimateExpressionShifts()
 cao$plotExpressionShifts()
 ```
 
-12 of the 22 populations shift in expression with age (adjusted p < 0.05): most CD4 and CD8 T populations, the NK, gamma-delta
-and regulatory T cells, the CD16 monocytes and two B populations. The normalized shifts per decade are small (at most 0.003: the
-distance between the expected profiles of donors ten years apart, relative to the spread between donors of the same age) but
-consistent over many genes; the naive CD4 T cells have the largest significant shift and the most genes changing (462 at a
-gene-level FDR of 10 %).
+12 of the 22 populations shift with age, the T and NK populations most. The shifts per decade are small but consistent over many
+genes; the naive CD4 T cells have the largest significant shift and the most changed genes.
 
-The genes behind the shifts of the cell types that change most:
+The genes with the strongest age dependence in the most shifted cell types:
 
 ```{r shift-genes, fig.width = 7, fig.height = 8}
 cao$plotExpressionShiftGenes()
 ```
 
-In the naive CD4 T cells LEF1-AS1, LRRN3 and NOG decrease with age and TSHZ2 and TNFSF8 increase; LRRN3 is a known marker of
-aging in whole-blood expression studies. In the NK cells PTGDS increases and XCL2 decreases.
+In the naive CD4 T cells LEF1-AS1, LRRN3 and NOG decrease with age and TSHZ2 and TNFSF8 increase; LRRN3 is a known aging marker of
+whole-blood expression. In the NK cells PTGDS increases and XCL2 decreases.
 
-The dispersion effect asks whether donors become more or less different from each other with age:
+Do donors become more or less different from each other with age? The dispersion effect:
 
 ```{r plot-var, fig.width = 8, fig.height = 6}
 cao$plotExpressionShifts(effect = "var")
 ```
 
-Only the naive CD8 T cells change significantly (more dispersed at older ages, adjusted p 0.019); the dagger marks that their cell
-numbers per donor depend on age (they decline), which can make this test anticonservative.
-
-One cell type in detail: the donors on the distances of their naive CD4 T cell profiles after sex is removed, and each donor's
-dispersion against age.
+Only the naive CD8 T cells become more dispersed with age. The dagger marks that their cell numbers decline with age, which can
+make this test anticonservative.
 
 ```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
 cao$plotShiftDetail("CD4 Naive")
 ```
 
-The age effect is not visible as a separation on the map: it is a small shift shared by many genes, which the gene-level test
-accumulates. The dispersion rises slightly with age, not significantly (adjusted p 0.066).
+For the naive CD4 T cells, the age effect does not separate the donors on the map: it is a small shift shared by many genes.
 
 ### Cluster-free
 
-The expression-shift map tests the age effect on the expression of each cell's neighborhood, with the same model and relabeling.
+The expression-shift map tests the age effect on the expression of each cell's neighborhood:
 
-```{r shift-map, fig.width = 15, fig.height = 5, message = TRUE}
+```{r shift-map, fig.width = 13, fig.height = 4.6}
 cao$estimateShiftMap()
-cao$plotShiftMap(font.size = c(2, 3))
+cao$plotShiftMap()
 ```
 
-The map calls nearly all T and NK cells and parts of the B cells and platelets, in line with the cell-type test. Per cell type,
-both maps are summarized by an exact group-level permutation test of the type's mean statistic:
+The map finds significant expression changes in nearly all T and NK cells and in parts of the B cells. Per cell type, both maps
+summarized by a group-level permutation test:
 
 ```{r map-summary, fig.width = 11, fig.height = 4.5}
 cao$estimateMapSummary("cell.density")
@@ -252,24 +249,16 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-In the density summary (left), ten populations change as a whole: the naive and central-memory CD4 and CD8 T cells and the
-regulatory T cells lose density, the NK, gamma-delta, effector-memory CD8 and cytotoxic CD4 T cells and the CD16 monocytes gain.
-The expression summary (right) calls 15 populations, all T and NK populations among them, but not the naive B cells, monocytes,
-dendritic cells, plasmablasts or progenitors.
-
-The calls of the expression-shift map are protected at the level of the data set: the test of the chosen scale is designed so
-that about one data set in ten without any effect produces calls, and when one does, the calls cover whole regions, because
-overlapping neighborhoods share the same chance association. With age shuffled among the donors (three shuffles, run outside this
-notebook with the previous version), the map called nothing in one shuffle and a fifth to a third of the cells in the other two;
-at the level of whole cell types, 40 shuffles gave p-values below 0.05 in 5 % of the tests, as expected. A map that calls most of
-the cells is therefore read together with the cell-type test and the size of the shift.
+Ten populations change in density as a whole (left): the naive and central-memory T cells and the regulatory T cells lose
+density, the NK, gamma-delta, effector-memory CD8 and cytotoxic CD4 T cells and the CD16 monocytes gain. The expression summary
+(right) is significant for 15 populations. With age shuffled among the donors (run outside this notebook), the map found no
+significant cells in one permutation and a fifth to a third of the cells in two others, so a shift map significant over most
+cells should be interpreted together with the cell-type test.
 
 ## Differential expression and its function
 
-Differential expression asks which genes change with age, so that the change can be interpreted; its counts follow the power,
-which is why the shift plot shows them only as a margin. Pseudobulk limma-voom on the same model fits the grouping term as a
-random intercept: one correlation between the donors of a pool, shared by the genes of a cell type. The fold changes are per
-decade.
+Here we test each gene by pseudobulk limma-voom on the same model; the pool enters as a random intercept (one within-pool
+correlation per cell type). Fold changes are per decade.
 
 ```{r de}
 cao$estimateDEPerCellType(test = "limma-voom")
@@ -280,19 +269,15 @@ head(cao$test.results$de[["CD4 Naive"]]$res[, c("Gene", "log2FoldChange", "pvalu
 cao$plotDECounts()
 ```
 
-Genes are found in 11 populations, most in the naive CD4 T cells (245), the NK cells (103), the central-memory CD4 (46), naive CD8
-(45) and effector-memory CD8 T cells (33). The counts follow the power: four populations that shift significantly (the CD16
-monocytes, regulatory T cells, memory B cells and cytotoxic CD4 T cells) have no DE gene at all.
+The counts follow power: most genes in the naive CD4 (245) and NK cells (103), none in four populations that shift
+significantly.
 
 ```{r plot-volcano, fig.width = 6, fig.height = 5}
 cao$plotVolcano(cell.types = "CD4 Naive")
 ```
 
-The fold changes are per decade and small: at most about 0.26 log2 units in the naive CD4 T cells. The most significant genes are
-those that lead the gsd test of this cell type (above).
-
-Gene-set enrichment (GSEA over the GO biological processes) ranks the genes of each cell type by their signed DE z-score; the
-collapsed heatmaps group the enriched terms by their most frequent words, separately for the terms up and down with age:
+Gene-set enrichment (GSEA over GO biological processes) of the genes ranked by their signed DE z-score, grouped by the most
+frequent words of the terms, up and down with age:
 
 ```{r gsea, eval = gsea.available}
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
@@ -312,16 +297,15 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.me
 cao$plotEnrichment(cell.type = "CD4 Naive", name = "GSEA", genes = "up", n = 15)
 ```
 
-Cytoplasmic translation and ribosome biogenesis go up with age in the naive CD4 T cells and the NK cells, and down in the
-regulatory, effector-memory CD4 and naive CD8 T cells; in the naive CD4 T cells the responses to lipopolysaccharide and lipids and
-apoptotic signaling also rise.
+Translation and ribosome biogenesis rise with age in the naive CD4 and NK cells and fall in the regulatory, effector-memory CD4
+and naive CD8 T cells.
 
 ## Alternative models
 
-### Age as a number or as two groups
+### Age as a continuous variable or as a median split
 
-A common alternative is to split the donors into age groups. The same donors and model, with the age replaced by a split at the
-median (`old` against `young`):
+A common alternative is to compare age groups. Here we refit the composition and the expression shifts with age split at the
+median (`old` against `young`), keeping sex and the grouping term:
 
 ```{r age-groups}
 meta <- cao$sample.meta
@@ -331,22 +315,23 @@ cao$setModel(~ age.group + sex + (1 | pool), test = "age.group", verbose = FALSE
 cao$estimateComposition(name = "composition.groups")
 cao$estimateExpressionShifts(name = "expression.shifts.groups")
 cao$setModel(~ age + sex + (1 | pool), test = "age", numeric.step = 10, verbose = FALSE)
-padj.composition <- function(nm) cao$test.results[[nm]]$contrast$per_cell$padj
-padj.shifts <- function(nm) { r <- cao$test.results[[nm]]$results; r <- r[r$effect == "shift", ]; setNames(r$padj, r$celltype) }
-ct <- names(padj.composition("coda")); cs <- names(padj.shifts("expression.shifts"))
-cmp <- data.frame(continuous = padj.composition("coda")[ct], groups = padj.composition("composition.groups")[ct])
-shf <- data.frame(continuous = padj.shifts("expression.shifts")[cs], groups = padj.shifts("expression.shifts.groups")[cs])
-rbind(composition = colSums(cmp < 0.05, na.rm = TRUE), expression.shifts = colSums(shf < 0.05, na.rm = TRUE))
-signif(shf[order(shf$continuous), ], 2)
 ```
 
-Splitting the donors at the median age (67) loses evidence: the composition test finds 6 cell types with age as a number and 3 with
-the two groups, the expression shifts 12 against 9. The central-memory CD8 T cells, CD16 monocytes, intermediate B cells and
-cytotoxic CD4 T cells are significant only with the number; the naive CD8 T cells only with the groups (adjusted p 0.13 against
-0.023), perhaps because their change is not a straight line in age (not tested here). The split discards the order of the donors
-within each half: a donor of 30 and one of 65 count the same.
+```{r age-groups-composition, fig.width = 15, fig.height = 7.5}
+cowplot::plot_grid(cao$plotComposition() + ggplot2::ggtitle("~ age + sex + (1 | pool), per decade"),
+                   cao$plotComposition(name = "composition.groups") + ggplot2::ggtitle("~ age.group + sex + (1 | pool), median split"), ncol = 2)
+```
 
-### The pool as a random intercept or as a fixed factor
+```{r age-groups-shifts, fig.width = 16, fig.height = 6}
+cowplot::plot_grid(cao$plotExpressionShifts(title = "~ age + sex + (1 | pool), per decade"),
+                   cao$plotExpressionShifts(name = "expression.shifts.groups", title = "~ age.group + sex + (1 | pool), median split"), ncol = 2)
+```
+
+The split loses evidence: 6 against 3 populations in the composition, 12 against 9 in the expression shifts. It discards the order
+of the donors within each half, so a donor of 30 and one of 65 count the same. The naive CD8 T cells are the exception in the
+expression shifts (significant only with the groups), perhaps because their change is not linear in age.
+
+### The pool as a random or as a fixed effect
 
 For the DE, the pool can also be fitted as a fixed factor (69 parameters for 200 donors) instead of a random intercept:
 
@@ -354,21 +339,19 @@ For the DE, the pool can also be fitted as a fixed factor (69 parameters for 200
 cao$setModel(~ age + sex + pool, test = "age", numeric.step = 10, verbose = FALSE)
 cao$estimateDEPerCellType(test = "limma-voom", name = "de.pool.fixed")
 cao$setModel(~ age + sex + (1 | pool), test = "age", numeric.step = 10, verbose = FALSE)
-cowplot::plot_grid(cao$plotDECounts() + ggplot2::ggtitle("pool as a random intercept"),
-                   cao$plotDECounts(name = "de.pool.fixed") + ggplot2::ggtitle("pool as a fixed factor"), ncol = 2)
-round(attr(cao$test.results$de, "block.correlation"), 2)
+cowplot::plot_grid(cao$plotDECounts() + ggplot2::ggtitle("~ age + sex + (1 | pool): pool as a random effect"),
+                   cao$plotDECounts(name = "de.pool.fixed") + ggplot2::ggtitle("~ age + sex + pool: pool as a fixed effect"), ncol = 2)
 ```
 
-Note the different scales: the fixed factor finds 35 genes in all cell types together against 503 with the random intercept (22
-against 245 in the naive CD4 T cells, 3 against 103 in the NK cells); only the MAIT cells gain (4 against none). The within-pool
-correlations are small (at most 0.21, in the central-memory CD4 T cells): the pools differ little, and a parameter per pool costs
-more degrees of freedom than it removes variation. The gsd test of the expression shifts fits no pool parameters either; it only restricts the relabeling.
+Note the different scales: the fixed factor finds 35 genes in all cell types together against 503 with the random intercept. The
+within-pool correlations are small, so a parameter per pool costs more degrees of freedom than it removes variation.
 
 ## Robustness
 
 ### Single donors
 
-How much each donor moves each shift when it is left out (in jackknife standard errors):
+How much each donor moves each shift when it is left out, in jackknife standard errors (values beyond 1 would mean that a result
+rests on a single donor):
 
 ```{r plot-influence, fig.width = 10, fig.height = 5.5}
 cao$plotSampleInfluence()
@@ -376,80 +359,66 @@ cao$plotSampleInfluence()
 
 No donor moves a shift by more than one standard error, except two in the plasmablasts, where few donors have enough cells.
 
-The fit diagnostics: each donor's residual in each cell type and its influence on the estimate, for the shifts and the
-composition:
+The fit diagnostics show, per cell type, each donor's residual (left) and its influence on the estimate (right). What to look
+for: one group of donors (here colored by sequencing depth) systematically above or below zero points to a variable missing from
+the model; single donors beyond the dotted lines are outliers that may drive the result.
 
 ```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
-cao$plotFitDiagnostics("expression.shifts", color.by = "sex")
+cao$plotFitDiagnostics("expression.shifts", color.by = "median.umi")
 ```
 
 ```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
-cao$plotFitDiagnostics("composition", color.by = "sex")
+cao$plotFitDiagnostics("composition", color.by = "median.umi")
 ```
 
-A few donors lie more than three residual standard deviations from the composition fit in single cell types (named), but none
-changes a loading by a standard error: the results do not rest on single donors.
+The expression residuals of the naive and central-memory CD4 T cells are the widest; deeply sequenced donors do not lie
+systematically on one side. A few donors lie beyond three residual standard deviations of the composition fit in single cell
+types (named), but none changes a loading by a standard error.
 
-The donor distances left once age and sex are removed, colored by two technical variables the model leaves out: the number of
-cells the donor had before the subsampling to 800, and the number in the pool's name.
+The donor distances left once age and sex are removed, colored by variables not included in the model:
 
 ```{r residual-maps, fig.width = 15, fig.height = 4.5}
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "n.cells.all", shape.by = "sex"),
+cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "sex"),
                    cao$plotSampleDistances(values = "residual", color.by = "pool.number", shape.by = "sex"),
-                   cao$plotSampleDistances(space = "composition", values = "residual", color.by = "n.cells.all", shape.by = "sex"), ncol = 3)
+                   cao$plotSampleDistances(space = "composition", values = "residual", color.by = "median.umi", shape.by = "sex"), ncol = 3)
 ```
 
-The pool number structures the expression residuals (adjusted R² 0.04): donors of low-numbered pools lie on one side of the map,
-those of high-numbered pools on the other. The pool number is also associated with age, so a difference between pools could be
-taken for an age effect. The grouping term guards the tests against this: the age is relabeled only among donors of the same pool. It does
-not remove the pool differences from the estimates. The number of cells before the subsampling explains about 1 % of the
-expression residuals and nothing of the composition residuals.
+The pools, through sequencing depth, remain the main structure of the expression residuals: the grouping term guards the test
+of age against them, but does not remove them from the distances.
 
 ### Other models
 
-The shifts refitted without sex, without the grouping term, and with the number of cells per donor:
+Here we refit the shifts and the composition without sex, without the grouping term, and with the sequencing depth as a
+covariate:
 
-```{r sensitivity, message = TRUE}
+```{r sensitivity}
 cao$checkSensitivity(covariate.sets = list(current = ~ age + sex + (1 | pool), "without sex" = ~ age + (1 | pool),
-                                           "without the pool" = ~ age + sex, "plus n.cells.all" = ~ age + sex + n.cells.all + (1 | pool)))
+                                           "without the pool" = ~ age + sex, "plus median.umi" = ~ age + sex + median.umi + (1 | pool)))
 ```
 
 ```{r plot-sensitivity, fig.width = 12, fig.height = 10}
 cao$plotSensitivity()
 ```
 
-Eleven populations are significant under all four models, with nearly the same magnitudes. The naive CD8 T cells become
-significant without sex or without the grouping term, the naive B cells only without the grouping term, and the intermediate B
-cells lose significance without sex: differences of significance near the threshold, not of the size of the effect.
-
-```{r sensitivity-composition, message = TRUE}
+```{r sensitivity-composition}
 cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ age + sex + (1 | pool), "without sex" = ~ age + (1 | pool),
-                                                                     "without the pool" = ~ age + sex))
+                                                                     "without the pool" = ~ age + sex, "plus median.umi" = ~ age + sex + median.umi + (1 | pool)))
 ```
 
 ```{r plot-sensitivity-composition, fig.width = 12, fig.height = 9}
 cao$plotSensitivity(analysis = "composition")
 ```
 
-The six populations of the main result stay significant in all three models with the same loadings. Four more (MAIT cells, CD14
-monocytes, intermediate and memory B cells) become significant when sex or the grouping term is left out, and the central-memory
-CD4 T cells when sex is left out: their loadings are small, within the range of shuffled labels, and their significance depends
-on the model.
+The composition result does not depend on the model: the six populations stay significant in all four, with the same loadings.
+The T and NK shifts hold as well. Adding the sequencing depth shrinks the shift of the central-memory CD4 T cells and removes
+the significance of the two B populations and of the naive CD8 T cells, whose shifts lie near the threshold.
 
 ## Summary
 
-- Age is tested as a continuous variable, per decade, adjusted for sex and relabeled within the processing pools; the pools are
-  associated with age, which the grouping term handles.
-- The composition shows the known changes of the aging immune system: fewer naive CD8 and CD4 T cells, more cytotoxic and
-  effector-memory T cells, NK cells and CD16 monocytes.
-- 12 of 22 populations shift in expression with age, the T and NK populations most; the shifts are small per decade but
-  consistent over many genes (LRRN3 and NOG decrease in the naive CD4 T cells).
-- The density map calls mainly the naive CD8 T cells; tested as whole populations, ten populations change in density. The
-  expression-shift map calls nearly all T and NK cells and is read together with the cell-type test.
-- Cutting the age into two groups loses evidence; fitting the pool as a factor loses most of the DE genes.
-
-## Session info
-
-```{r session-info}
-sessionInfo()
-```
+- Age, tested per decade with permutations within the processing pools, changes the composition of the blood: fewer naive CD8 and
+  CD4 T cells, more cytotoxic and effector-memory T cells, NK cells and CD16 monocytes.
+- 12 of 22 populations shift in expression with age, most T and NK populations among them; the shifts are small per decade but
+  consistent over many genes.
+- The donors' expression profiles group by processing pool, through sequencing depth, not by age; the grouping term keeps this
+  structure out of the test of age.
+- Cutting age into two groups loses evidence; fitting the pool as a factor loses most of the DE genes.

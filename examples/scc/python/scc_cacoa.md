@@ -6,8 +6,9 @@ the Cacoa preprint: 17 samples of 10 patients, 7 of them with both a tumor and a
 
 What this notebook shows beyond the quick start:
 
-- a **paired design**: the grouping term `(1 | patient)` relabels the condition within patients, compared with the unpaired model,
-  with the patient as a fitted factor and, for the composition and the DE, with a random intercept per patient;
+- a **paired design**: the grouping term `(1 | patient)` restricts the permutations of the condition to within patients, so each tumor is compared
+  with the normal skin of the same patient. Each main result is shown for
+  the unpaired and the paired model side by side, and for the patient as a fitted factor or a random intercept where these apply;
 - populations present in one condition only (the tumor-specific keratinocytes), left out of the composition test;
 - the expression-shift map on two cell graphs;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.
@@ -16,8 +17,9 @@ What this notebook shows beyond the quick start:
 ```python
 import anndata
 import pandas as pd
+import matplotlib.pyplot as plt
 from cacoa import tl, pl
-N_CORES, N_PERM = 16, 999
+N_CORES, N_PERM = 4, 999
 ```
 
 ## Initialization
@@ -245,8 +247,6 @@ pl.variance_partition(parts);
     
 
 
-Metadata separation: every usable column of the sample table against the expression distances combined over all cell types.
-
 
 ```python
 sep = tl.screen_covariates(adata, sample_meta=meta, seed=1)
@@ -255,14 +255,24 @@ pl.metadata_separation(sep);
 
 
     
-![png](scc_cacoa_files/output_11_0.png)
+![png](scc_cacoa_files/output_10_0.png)
     
 
 
-Once the condition is accounted for, the patient explains about as much of the between-sample variation as the condition in
-most cell types (its unique share in the variance partition). On its own it explains nothing (adjusted R² below zero on the
-sample map): the tumor-normal difference dominates the distances, and the patient differences show only within each arm. The
-condition separates the arms along the first axis:
+Once the condition is accounted for, the patient explains about as much of the between-sample variation as the condition in most
+cell types. On the sample maps the condition separates the arms along the first axis:
+
+
+```python
+D_kc = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="KC_Diff")
+pl.sample_map(D_kc, meta, color_by="patient", shape_by="condition", title="KC_Diff");
+```
+
+
+    
+![png](scc_cacoa_files/output_12_0.png)
+    
+
 
 
 ```python
@@ -278,7 +288,9 @@ pl.sample_map(D, meta, color_by="patient", shape_by="condition", title="all cell
 
 ### Setting the model
 
-The pairing as a grouping term: `(1 | patient)` is not fitted, it restricts the relabeling of the condition to within patients.
+The pairing as a grouping term: `(1 | patient)` is not estimated as an effect; it restricts the permutations of the condition to within
+patients.
+Below, each main analysis is run with this model and with the unpaired model `~ condition`.
 
 
 ```python
@@ -305,22 +317,77 @@ model
 
 ### Cluster-based
 
-The tumor-specific keratinocytes (`TSK`) occur in tumors only and are left out of the test (`exclude_types`).
+The tumor-specific keratinocytes (`TSK`) occur in tumors only and are left out (`exclude_types`). Here we estimate the loadings
+without the pairing, with permutation within patients, and with a random intercept per patient (`random_baseline=True`):
 
 
 ```python
 comp = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK")
-pl.composition(comp);
+comp_unpaired = tl.composition(adata, "~ condition", "condition", sample_meta=meta, n_randomizations=N_PERM, exclude_types="TSK")
+comp_random = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK", random_baseline=True)
+```
+
+
+```python
+fig, axs = plt.subplots(1, 3, figsize=(18, 7))
+pl.composition(comp_unpaired, title="unpaired: ~ condition", ax=axs[0], show=False)
+pl.composition(comp, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
+pl.composition(comp_random, title="random intercept per patient", ax=axs[2]);
 ```
 
 
     
-![png](scc_cacoa_files/output_17_0.png)
+![png](scc_cacoa_files/output_18_0.png)
     
 
 
-The tumor-enriched dendritic cells (`PDC`, `ASDC`), B cells and macrophages rise; the differentiated and cycling keratinocytes
-and the eccrine cells take a smaller share of the tumors.
+The loadings hardly change; what changes is how far they stand out from the permutation null. Comparing samples within
+patients removes the patient differences: 2 cell types pass without the pairing, 7 with permutation within patients. With the
+random intercept the loadings are the same, but here the adjusted p-values stay just above 0.05 (R's random-intercept fit finds
+9). The share of each cell type's log-ratio variance between patients, from the random-intercept fit:
+
+
+```python
+comp_random.random["icc"].round(2)
+```
+
+
+
+
+    ASDC                0.00
+    B Cell              0.50
+    CD1C                0.82
+    CLEC9A              0.76
+    Eccrine             0.50
+    Endothelial Cell    0.59
+    Fibroblast          0.09
+    KC_Basal            0.82
+    KC_Cyc              0.94
+    KC_Diff             0.91
+    LC                  0.76
+    MDSC                0.87
+    Mac                 0.82
+    Melanocyte          0.82
+    NK                  0.50
+    PDC                 0.00
+    Pilosebaceous       0.50
+    Tcell               0.50
+    dtype: float64
+
+
+
+The samples' own proportions:
+
+
+```python
+pl.composition_samples(comp, n_top=8, ncols=4);
+```
+
+
+    
+![png](scc_cacoa_files/output_22_0.png)
+    
+
 
 
 ```python
@@ -329,7 +396,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](scc_cacoa_files/output_19_0.png)
+![png](scc_cacoa_files/output_23_0.png)
     
 
 
@@ -340,49 +407,23 @@ pl.predicted_composition(comp);
 
 
     
-![png](scc_cacoa_files/output_20_0.png)
-    
-
-
-The samples' own proportions:
-
-
-```python
-pl.composition_samples(comp, n_top=8);
-```
-
-
-    
-![png](scc_cacoa_files/output_22_0.png)
+![png](scc_cacoa_files/output_24_0.png)
     
 
 
 ### Cluster-free
 
+Here we compute the density map with the paired and the unpaired model:
+
 
 ```python
 dm = tl.density_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
-pl.density_map(adata, dm);
+dm_unpaired = tl.density_map(adata, "~ condition", "condition", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)
 ```
 
 
-    
-![png](scc_cacoa_files/output_24_0.png)
-    
-
-
-The density map finds the same changes without the annotation: denser in the tumors are the plasmacytoid dendritic cells, the
-macrophage and `CD1C` region and the `CLEC9A` dendritic cells; less dense are the basal and the differentiated keratinocytes.
-
-## Expression shifts
-
-### Cluster-based
-
-
 ```python
-gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
-sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-pl.expression_shifts(sh, gsd=gs);
+pl.density_map(adata, dm);
 ```
 
 
@@ -391,26 +432,38 @@ pl.expression_shifts(sh, gsd=gs);
     
 
 
-The genes behind the shifts of the cell types that change most:
-
-The tumor-only populations (`TSK`, `PDC`, B cells) cannot be tested. Of the 13 cell types with a measured shift, 12 shift
-significantly; only the MDSC do not. The keratinocyte states change most, followed by the fibroblasts and a group of immune and
-adnexal populations.
-
 
 ```python
-pl.shift_genes(gs);
+fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
+pl.density_map(adata, dm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
+pl.density_map(adata, dm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_30_0.png)
+![png](scc_cacoa_files/output_28_0.png)
     
 
 
+## Expression shifts
+
+### Cluster-based
+
+Here we estimate the shifts with the paired model, the unpaired model and the patient as a fitted factor:
+
 
 ```python
-pl.expression_shifts(sh, effect="var");
+gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
+sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
+alt = {"unpaired: ~ condition": "~ condition", "patient as a factor": "~ condition + patient"}
+alt_gs = {k: tl.expression_shifts(adata, f, "condition", sample_meta=meta, n_permutations=N_PERM) for k, f in alt.items()}
+alt_sh = {k: tl.expression_shifts(adata, f, "condition", sample_meta=meta, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
+          for k, f in alt.items()}
+```
+
+
+```python
+pl.expression_shifts(sh, gsd=gs);
 ```
 
 
@@ -421,7 +474,10 @@ pl.expression_shifts(sh, effect="var");
 
 
 ```python
-pl.shift_detail(sh, "Fibroblast", meta);
+fig, axs = plt.subplots(1, 3, figsize=(26, 6.5))
+pl.expression_shifts(alt_sh["unpaired: ~ condition"], gsd=alt_gs["unpaired: ~ condition"], show_genes=False, title="unpaired: ~ condition", ax=axs[0], show=False)
+pl.expression_shifts(sh, gsd=gs, show_genes=False, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
+pl.expression_shifts(alt_sh["patient as a factor"], gsd=alt_gs["patient as a factor"], show_genes=False, title="patient as a factor", ax=axs[2]);
 ```
 
 
@@ -430,14 +486,26 @@ pl.shift_detail(sh, "Fibroblast", meta);
     
 
 
-### Cluster-free
-
-`keep_genes=True` keeps the per-gene evidence of the map, for the gene programs below.
+The grouping term only restricts the permutations, so the shifts are those of the unpaired model; what changes is the p-values.
+Permuting within patients allows far fewer distinct permutations, so the smallest attainable p-value rises (adjusted 0.014-0.019
+against 0.0018 unpaired) and the MDSC fall below the threshold: the paired analysis gains validity rather than power. The patient as a fitted factor
+makes the normalized shifts larger but leaves 6 residual degrees of freedom, and nothing passes. The genes behind the largest
+shifts:
 
 
 ```python
-sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
-pl.shift_map(adata, sm);
+pl.shift_genes(gs);
+```
+
+
+    
+![png](scc_cacoa_files/output_34_0.png)
+    
+
+
+
+```python
+pl.expression_shifts(sh, effect="var");
 ```
 
 
@@ -446,9 +514,55 @@ pl.shift_map(adata, sm);
     
 
 
+
+```python
+pl.shift_detail(sh, "Fibroblast", meta);
+```
+
+
+    
+![png](scc_cacoa_files/output_36_0.png)
+    
+
+
+### Cluster-free
+
+Here we compute the expression-shift map with the paired model, keeping the per-gene evidence (`keep_genes=True`) for the gene
+programs below, and with the unpaired model:
+
+
+```python
+sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
+sm_unpaired = tl.shift_map(adata, "~ condition", "condition", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)
+```
+
+
+```python
+pl.shift_map(adata, sm);
+```
+
+
+    
+![png](scc_cacoa_files/output_39_0.png)
+    
+
+
+
+```python
+fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
+pl.shift_map(adata, sm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
+pl.shift_map(adata, sm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);
+```
+
+
+    
+![png](scc_cacoa_files/output_40_0.png)
+    
+
+
 #### The map on another graph
 
-The same map on the Harmony graph of the same cells (`graph_key`, `basis`):
+Here we compute the same map on the Harmony graph of the same cells (`graph_key`, `basis`):
 
 
 ```python
@@ -458,7 +572,7 @@ pl.shift_map(adata, sm_h, basis="X_umap_harmony");
 
 
     
-![png](scc_cacoa_files/output_37_0.png)
+![png](scc_cacoa_files/output_42_0.png)
     
 
 
@@ -474,49 +588,47 @@ pl.map_summary_plot(adata, sm_h);
 
 
     
-![png](scc_cacoa_files/output_39_0.png)
+![png](scc_cacoa_files/output_44_0.png)
     
 
 
 
     
-![png](scc_cacoa_files/output_39_1.png)
+![png](scc_cacoa_files/output_44_1.png)
     
 
 
 
     
-![png](scc_cacoa_files/output_39_2.png)
+![png](scc_cacoa_files/output_44_2.png)
     
 
-
-The shift map calls every cell type on both graphs. On the Harmony graph the tumor-only B cells and plasmacytoid dendritic
-cells are called in only 6 % and 4 % of their cells: there they form their own neighborhoods without normal cells, which cannot be
-compared between the conditions. Whether a population present in one condition only is compared at all depends on how the graph
-links it to the rest.
 
 #### Gene programs
 
-Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
-changes over the cells (descriptive: found and described on the same data). The 1,000 genes changed in the most cells are
-clustered (`max_genes`). Python clusters by the precision-weighted correlation of the changes, so its programs are not those of
-R's `estimateGenePrograms()`.
+Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
+cells and cluster their effects (log fold changes) by their correlation over the cells, each cell weighted by the precision of
+its estimate, into 10 programs (as in R). Clustering the effects rather than the z-scores keeps the statistical power, which is
+high for every gene in well-sampled regions, out of the similarity. The programs are numbered from the most localized (program 1)
+to the broadest; they are found and described on the same data, so they are descriptive.
 
 
 ```python
-programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000, n_programs=15)
+programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000)
 pl.program_scores(adata, programs);
 ```
 
 
     
-![png](scc_cacoa_files/output_42_0.png)
+![png](scc_cacoa_files/output_46_0.png)
     
 
 
+Per program, its genes most correlated with the program's score:
+
 
 ```python
-programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).groupby("program").head(8)
+programs.top_genes()
 ```
 
 
@@ -540,104 +652,95 @@ programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).gr
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>gene</th>
+      <th>n_genes</th>
+      <th>localization</th>
+      <th>top_genes</th>
+    </tr>
+    <tr>
       <th>program</th>
-      <th>cell_frac</th>
-      <th>mean_abs_z</th>
+      <th></th>
+      <th></th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>80</th>
-      <td>HIF1A</td>
-      <td>P1</td>
-      <td>0.800411</td>
-      <td>3.324814</td>
+      <th>P1</th>
+      <td>62</td>
+      <td>0.8348</td>
+      <td>RPL23A, RPL18A, RPS2, RPL31, RPL21, EEF1D</td>
     </tr>
     <tr>
-      <th>106</th>
-      <td>PELI1</td>
-      <td>P1</td>
-      <td>0.769315</td>
-      <td>3.366705</td>
+      <th>P2</th>
+      <td>109</td>
+      <td>0.6044</td>
+      <td>ANKRD22, GRINA, FAM26F, ZNF706, GNB4, CD81</td>
     </tr>
     <tr>
-      <th>109</th>
-      <td>FLOT1</td>
-      <td>P1</td>
-      <td>0.767337</td>
-      <td>3.356522</td>
+      <th>P3</th>
+      <td>61</td>
+      <td>0.5761</td>
+      <td>IGSF8, KLK11, PSMB8, BAIAP2, ANO1, EMP2</td>
     </tr>
     <tr>
-      <th>146</th>
-      <td>AP2S1</td>
-      <td>P1</td>
-      <td>0.737022</td>
-      <td>3.055810</td>
+      <th>P4</th>
+      <td>266</td>
+      <td>0.4433</td>
+      <td>YWHAZ, TRIM29, PER2, SH3GL1, JUND, SIK1</td>
     </tr>
     <tr>
-      <th>148</th>
-      <td>YPEL5</td>
-      <td>P1</td>
-      <td>0.736189</td>
-      <td>3.195946</td>
+      <th>P5</th>
+      <td>76</td>
+      <td>0.3566</td>
+      <td>PLA2G4E, ITPKC, NDEL1, CMIP, TLE3, LGALSL</td>
     </tr>
     <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
+      <th>P6</th>
+      <td>115</td>
+      <td>0.2982</td>
+      <td>ACTR3, PSMA5, TAP1, SLC25A25, PSMB10, CNDP2</td>
     </tr>
     <tr>
-      <th>35</th>
-      <td>BST2</td>
-      <td>P9</td>
-      <td>0.875407</td>
-      <td>3.808105</td>
+      <th>P7</th>
+      <td>65</td>
+      <td>0.2898</td>
+      <td>IFFO2, ACTN4, TMEM154, PKP1, GPC1, MACF1</td>
     </tr>
     <tr>
-      <th>42</th>
-      <td>TOB2</td>
-      <td>P9</td>
-      <td>0.862239</td>
-      <td>3.723703</td>
+      <th>P8</th>
+      <td>71</td>
+      <td>0.1928</td>
+      <td>ERRFI1, TIPARP, WNT7B, AC025335.1, FOXQ1, ERF</td>
     </tr>
     <tr>
-      <th>48</th>
-      <td>EMP1</td>
-      <td>P9</td>
-      <td>0.855916</td>
-      <td>4.056477</td>
+      <th>P9</th>
+      <td>114</td>
+      <td>0.1501</td>
+      <td>TXNDC17, GJB2, TUFM, CLCA2, KRT6B, AGTRAP</td>
     </tr>
     <tr>
-      <th>59</th>
-      <td>MIDN</td>
-      <td>P9</td>
-      <td>0.835957</td>
-      <td>3.798811</td>
-    </tr>
-    <tr>
-      <th>67</th>
-      <td>SRSF5</td>
-      <td>P9</td>
-      <td>0.817534</td>
-      <td>3.486202</td>
+      <th>P10</th>
+      <td>61</td>
+      <td>0.1169</td>
+      <td>AP2M1, PKM, BSG, SERINC2, PSMB5, PSMA7</td>
     </tr>
   </tbody>
 </table>
-<p>118 rows × 4 columns</p>
 </div>
 
 
 
-As in R, 15 programs (`n_programs`; None chooses the number by the silhouette).
+The programs separate the two compartments. P1, ribosomal-protein genes (`RPL23A`, `RPL18A`, `RPS2`), is higher in the tumor
+keratinocytes and lower in the macrophages and the CD1C dendritic cells. P2, P3 and P6 rise in the myeloid cells (P3 and P6 also in
+the T cells and the fibroblasts) and hold interferon-induced and antigen-processing genes (`ANKRD22`, `PSMB8`, `TAP1`). P4, P5, P7
+and P8 are lower in the tumor keratinocytes, P9 and P10 higher, P9 with the genes of activated keratinocytes `KRT6B` and `GJB2`.
+The programs and their order are those of R.
 
-The split-sample test finds programs on a random half of the samples and tests each one on the other half:
+To test the programs, the split-sample test finds them on a random half of the samples and tests each on the other half:
 
 
 ```python
-split = tl.gene_program_split_test(adata, model, n_programs=8, n_cores=N_CORES, scale=sm.scale if sm.scale is not None else 0.05)
+split = tl.gene_program_split_test(adata, model, n_programs=8, n_permutations=N_PERM, n_cores=N_CORES)
 split.summary
 ```
 
@@ -681,84 +784,84 @@ split.summary
     <tr>
       <th>P1</th>
       <td>133</td>
-      <td>23723</td>
-      <td>0.644480</td>
-      <td>1.882088</td>
-      <td>0.085</td>
+      <td>23803</td>
+      <td>0.994539</td>
+      <td>2.644364</td>
+      <td>0.029</td>
     </tr>
     <tr>
       <th>P2</th>
-      <td>314</td>
-      <td>23723</td>
-      <td>0.771066</td>
-      <td>2.144671</td>
-      <td>0.085</td>
+      <td>117</td>
+      <td>23803</td>
+      <td>0.914255</td>
+      <td>2.443243</td>
+      <td>0.029</td>
     </tr>
     <tr>
       <th>P3</th>
-      <td>79</td>
-      <td>23723</td>
-      <td>0.772457</td>
-      <td>1.986240</td>
-      <td>0.085</td>
+      <td>88</td>
+      <td>23803</td>
+      <td>0.984036</td>
+      <td>2.235728</td>
+      <td>0.029</td>
     </tr>
     <tr>
       <th>P4</th>
-      <td>51</td>
-      <td>23723</td>
-      <td>0.423682</td>
-      <td>1.815638</td>
-      <td>0.085</td>
+      <td>160</td>
+      <td>23803</td>
+      <td>0.990884</td>
+      <td>2.353737</td>
+      <td>0.029</td>
     </tr>
     <tr>
       <th>P5</th>
-      <td>98</td>
-      <td>23723</td>
-      <td>0.655735</td>
-      <td>1.955293</td>
-      <td>0.085</td>
+      <td>73</td>
+      <td>23803</td>
+      <td>0.987060</td>
+      <td>2.639041</td>
+      <td>0.029</td>
     </tr>
     <tr>
       <th>P6</th>
       <td>84</td>
-      <td>23723</td>
-      <td>0.701429</td>
-      <td>1.934457</td>
-      <td>0.085</td>
+      <td>23803</td>
+      <td>0.896442</td>
+      <td>2.134076</td>
+      <td>0.029</td>
     </tr>
     <tr>
       <th>P7</th>
-      <td>120</td>
-      <td>23723</td>
-      <td>0.678582</td>
-      <td>1.939200</td>
-      <td>0.085</td>
+      <td>226</td>
+      <td>23803</td>
+      <td>1.000000</td>
+      <td>2.960141</td>
+      <td>0.029</td>
     </tr>
     <tr>
       <th>P8</th>
-      <td>121</td>
-      <td>23723</td>
-      <td>0.000000</td>
-      <td>1.733032</td>
-      <td>0.085</td>
+      <td>119</td>
+      <td>23803</td>
+      <td>0.986094</td>
+      <td>2.334623</td>
+      <td>0.029</td>
     </tr>
   </tbody>
 </table>
 </div>
 
-
-
-On the test half, the programs are called in 37-77 % of the tested cells. The group-level p-value is 0.085 for all of them:
-with about half of the 17 samples that is the smallest value the relabeling allows, so the per-cell calls carry the evidence.
+On the test half, all eight programs are called in 89-100 % of the tested cells (`called`), and the group-level p-value is 0.029
+for each of them.
 
 ## Differential expression and its function
 
-Pseudobulk limma-voom on the same model; the grouping term enters as a random intercept per patient (one within-patient
-correlation per cell type, estimated from its genes).
+Here we run pseudobulk limma-voom with the pairing as a random intercept per patient (one within-patient correlation per cell type),
+with the unpaired model and with the patient as a fixed factor:
 
 
 ```python
 de = tl.de_per_cell_type(adata, model, method="limma-voom")
+de_unpaired = tl.de_per_cell_type(adata, "~ condition", "condition", sample_meta=meta, method="limma-voom")
+de_fixed = tl.de_per_cell_type(adata, "~ condition + patient", "condition", sample_meta=meta, method="limma-voom")
 de.results["KC_Diff"].head(10)
 ```
 
@@ -932,6 +1035,125 @@ de.results["KC_Diff"].head(10)
 
 
 
+The number of DE genes (adjusted p < 0.05) per cell type under the three models:
+
+
+```python
+pd.DataFrame({name: {ct: int((t["padj"] < 0.05).sum()) for ct, t in d.results.items()}
+              for name, d in [("unpaired", de_unpaired), ("random intercept", de), ("patient as a fixed factor", de_fixed)]})
+```
+
+
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>unpaired</th>
+      <th>random intercept</th>
+      <th>patient as a fixed factor</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>CD1C</th>
+      <td>629</td>
+      <td>838</td>
+      <td>705</td>
+    </tr>
+    <tr>
+      <th>CLEC9A</th>
+      <td>191</td>
+      <td>228</td>
+      <td>296</td>
+    </tr>
+    <tr>
+      <th>Endothelial Cell</th>
+      <td>16</td>
+      <td>27</td>
+      <td>11</td>
+    </tr>
+    <tr>
+      <th>Fibroblast</th>
+      <td>898</td>
+      <td>979</td>
+      <td>643</td>
+    </tr>
+    <tr>
+      <th>KC_Basal</th>
+      <td>2517</td>
+      <td>3337</td>
+      <td>2908</td>
+    </tr>
+    <tr>
+      <th>KC_Cyc</th>
+      <td>2602</td>
+      <td>3380</td>
+      <td>3034</td>
+    </tr>
+    <tr>
+      <th>KC_Diff</th>
+      <td>4008</td>
+      <td>4891</td>
+      <td>4812</td>
+    </tr>
+    <tr>
+      <th>LC</th>
+      <td>934</td>
+      <td>1227</td>
+      <td>1125</td>
+    </tr>
+    <tr>
+      <th>MDSC</th>
+      <td>0</td>
+      <td>14</td>
+      <td>185</td>
+    </tr>
+    <tr>
+      <th>Mac</th>
+      <td>861</td>
+      <td>975</td>
+      <td>828</td>
+    </tr>
+    <tr>
+      <th>Melanocyte</th>
+      <td>615</td>
+      <td>804</td>
+      <td>344</td>
+    </tr>
+    <tr>
+      <th>Pilosebaceous</th>
+      <td>1025</td>
+      <td>1704</td>
+      <td>1135</td>
+    </tr>
+    <tr>
+      <th>Tcell</th>
+      <td>346</td>
+      <td>436</td>
+      <td>358</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+
+
 
 ```python
 pl.de_counts(de);
@@ -939,7 +1161,7 @@ pl.de_counts(de);
 
 
     
-![png](scc_cacoa_files/output_49_0.png)
+![png](scc_cacoa_files/output_56_0.png)
     
 
 
@@ -950,9 +1172,11 @@ pl.volcano(de, "Fibroblast");
 
 
     
-![png](scc_cacoa_files/output_50_0.png)
+![png](scc_cacoa_files/output_57_0.png)
     
 
+
+Gene-set enrichment (GSEA of the GO biological processes on the signed DE z-scores):
 
 
 ```python
@@ -962,12 +1186,11 @@ pl.enrichment(enr);
 
 
     
-![png](scc_cacoa_files/output_51_0.png)
+![png](scc_cacoa_files/output_59_0.png)
     
 
 
-As in R, the keratinocytes carry the most enriched sets, and the immune populations lose cytoplasmic translation. The top gene
-sets of one cell type:
+The top gene sets of the fibroblasts:
 
 
 ```python
@@ -1113,9 +1336,63 @@ enr.results["Fibroblast"].head(15)[["term", "size", "NES", "padj"]]
 
 
 
-## What the pairing changes
+## Robustness
 
-The shifts refitted without the pairing, with the patient as a fitted factor and with the technical summaries:
+### Single samples
+
+The fit diagnostics show, for each sample and cell type, how far the sample lies from the fit (left) and how much leaving it out
+moves the estimate (right), colored by the median UMI count. Patterns to look for: a row with many dark tiles (one sample driving
+several results), a column (a cell type fit poorly), or a gradient along the color (a technical covariate missing from the model).
+
+
+```python
+pl.fit_diagnostics(sh, meta, variable="median.umi");
+```
+
+
+    
+![png](scc_cacoa_files/output_63_0.png)
+    
+
+
+The normal skin of patient P10 lies far from the other normal samples in the keratinocyte states and moves their shifts; the
+melanocyte shift rests mostly on one tumor (P2's).
+
+
+```python
+pl.fit_diagnostics(comp, meta, variable="median.umi");
+```
+
+
+    
+![png](scc_cacoa_files/output_65_0.png)
+    
+
+
+The sample distances left after the condition is removed, colored by the technical summaries:
+
+
+```python
+D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
+for col in ["median.umi", "n.cells"]:
+    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])
+```
+
+
+    
+![png](scc_cacoa_files/output_67_0.png)
+    
+
+
+
+    
+![png](scc_cacoa_files/output_67_1.png)
+    
+
+
+### Other models
+
+Here we refit the shifts and the composition with the technical summaries added to the paired model:
 
 
 ```python
@@ -1127,257 +1404,7 @@ pl.sensitivity(sens);
 
 
     
-![png](scc_cacoa_files/output_55_0.png)
-    
-
-
-For the composition, the loadings without the pairing, with it, and with a random intercept per patient (`random_baseline=True`):
-
-
-```python
-comp_unpaired = tl.composition(adata, "~ condition", "condition", sample_meta=meta, n_randomizations=N_PERM, exclude_types="TSK")
-comp_random = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK", random_baseline=True)
-for c, title in [(comp_unpaired, "unpaired"), (comp, "paired: relabeling within patients"), (comp_random, "random intercept per patient")]:
-    print(title); pl.composition(c, center="none");
-```
-
-    unpaired
-
-
-
-    
-![png](scc_cacoa_files/output_57_1.png)
-    
-
-
-    paired: relabeling within patients
-
-
-
-    
-![png](scc_cacoa_files/output_57_3.png)
-    
-
-
-    random intercept per patient
-
-
-
-    
-![png](scc_cacoa_files/output_57_5.png)
-    
-
-
-The share of each cell type's log-ratio variance that lies between patients, from the random-intercept fit:
-
-Without the pairing, two cell types pass the adjustment (`PDC`, `ASDC`); with the relabeling within patients, seven. With the
-random intercept the loadings are as in R, but here no cell type passes (adjusted p 0.053 or more), while R's random-intercept
-fit calls nine: the random-baseline p-values differ between the two implementations.
-
-
-```python
-comp_random.random["icc"].round(2)
-```
-
-
-
-
-    ASDC                0.00
-    B Cell              0.50
-    CD1C                0.82
-    CLEC9A              0.76
-    Eccrine             0.50
-    Endothelial Cell    0.59
-    Fibroblast          0.09
-    KC_Basal            0.82
-    KC_Cyc              0.94
-    KC_Diff             0.91
-    LC                  0.76
-    MDSC                0.87
-    Mac                 0.82
-    Melanocyte          0.82
-    NK                  0.50
-    PDC                 0.00
-    Pilosebaceous       0.50
-    Tcell               0.50
-    dtype: float64
-
-
-
-For the DE, the random intercept against the unpaired model and the patient as a fixed factor:
-
-
-```python
-de_unpaired = tl.de_per_cell_type(adata, "~ condition", "condition", sample_meta=meta, method="limma-voom")
-de_fixed = tl.de_per_cell_type(adata, "~ condition + patient", "condition", sample_meta=meta, method="limma-voom")
-pd.DataFrame({name: {ct: int((t["padj"] < 0.05).sum()) for ct, t in d.results.items()}
-              for name, d in [("unpaired", de_unpaired), ("random intercept", de), ("patient as a fixed factor", de_fixed)]})
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>unpaired</th>
-      <th>random intercept</th>
-      <th>patient as a fixed factor</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>CD1C</th>
-      <td>629</td>
-      <td>838</td>
-      <td>705</td>
-    </tr>
-    <tr>
-      <th>CLEC9A</th>
-      <td>191</td>
-      <td>228</td>
-      <td>296</td>
-    </tr>
-    <tr>
-      <th>Endothelial Cell</th>
-      <td>16</td>
-      <td>27</td>
-      <td>11</td>
-    </tr>
-    <tr>
-      <th>Fibroblast</th>
-      <td>898</td>
-      <td>979</td>
-      <td>643</td>
-    </tr>
-    <tr>
-      <th>KC_Basal</th>
-      <td>2517</td>
-      <td>3337</td>
-      <td>2908</td>
-    </tr>
-    <tr>
-      <th>KC_Cyc</th>
-      <td>2602</td>
-      <td>3380</td>
-      <td>3034</td>
-    </tr>
-    <tr>
-      <th>KC_Diff</th>
-      <td>4008</td>
-      <td>4891</td>
-      <td>4812</td>
-    </tr>
-    <tr>
-      <th>LC</th>
-      <td>934</td>
-      <td>1227</td>
-      <td>1125</td>
-    </tr>
-    <tr>
-      <th>MDSC</th>
-      <td>0</td>
-      <td>14</td>
-      <td>185</td>
-    </tr>
-    <tr>
-      <th>Mac</th>
-      <td>861</td>
-      <td>975</td>
-      <td>828</td>
-    </tr>
-    <tr>
-      <th>Melanocyte</th>
-      <td>615</td>
-      <td>804</td>
-      <td>344</td>
-    </tr>
-    <tr>
-      <th>Pilosebaceous</th>
-      <td>1025</td>
-      <td>1704</td>
-      <td>1135</td>
-    </tr>
-    <tr>
-      <th>Tcell</th>
-      <td>346</td>
-      <td>436</td>
-      <td>358</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
-
-
-## Robustness
-
-
-```python
-pl.sample_influence(sh, meta);
-```
-
-
-    
-![png](scc_cacoa_files/output_64_0.png)
-    
-
-
-
-```python
-pl.fit_diagnostics(sh, meta);
-```
-
-
-    
-![png](scc_cacoa_files/output_65_0.png)
-    
-
-
-
-```python
-pl.fit_diagnostics(comp, meta);
-```
-
-
-    
-![png](scc_cacoa_files/output_66_0.png)
-    
-
-
-The sample distances left after the condition is removed, colored by the technical summaries the model leaves out:
-
-
-```python
-D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
-for col in ["median.umi", "n.cells"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])
-```
-
-
-    
-![png](scc_cacoa_files/output_68_0.png)
-    
-
-
-
-    
-![png](scc_cacoa_files/output_68_1.png)
+![png](scc_cacoa_files/output_69_0.png)
     
 
 
@@ -1390,30 +1417,14 @@ pl.sensitivity(csens);
 
 
     
-![png](scc_cacoa_files/output_69_0.png)
+![png](scc_cacoa_files/output_70_0.png)
     
 
 
 ## Summary
 
 - Tumor against normal skin is a strong contrast in almost every population, led by the keratinocyte states.
-- The patient pairing is a large second source of variation: as a grouping term it makes the composition test sharper, for the
-  expression shifts it changes little here, and as a fitted factor it spends most of the degrees of freedom.
-- In the DE, the random intercept per patient finds more genes than the unpaired model (in `KC_Diff`, 4,891 against 4,008).
-
-
-```python
-import importlib.metadata as im
-{m: im.version(m) for m in ["cacoa", "numpy", "pandas", "scipy", "anndata"]}
-```
-
-
-
-
-    {'cacoa': '0.0.1',
-     'numpy': '2.5.5',
-     'pandas': '3.1.1',
-     'scipy': '1.18.1',
-     'anndata': '0.13.4'}
-
-
+- The patient pairing is a large second source of variation: as a grouping term it sharpens the composition test (7 cell types
+  against 2), for the expression shifts it leaves the estimates unchanged and raises the smallest attainable p-value, and as a
+  fitted factor it spends most of the degrees of freedom.
+- In the DE, the random intercept per patient finds more genes than the unpaired model.

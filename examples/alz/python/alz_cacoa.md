@@ -7,8 +7,8 @@ this notebook (`alz_cacoa.Rmd`) runs the same analyses on the same input.
 
 What this notebook shows beyond the quick start:
 
-- a **batch nested in the condition**: it cannot be adjusted for, and the notebook shows what treating the batch as the unit of
-  the test (`(1 | batch)`) does to the p-values;
+- a **batch nested in the condition**: it cannot enter the model as a covariate; we compare the test without batch control with
+  one that controls for the batch by permuting the condition between whole batches (`(1 | batch)`);
 - technical covariates that differ between the arms, and what adjusting for them does;
 - gene programs of the expression-shift map, as in the Cacoa preprint;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.
@@ -18,7 +18,7 @@ What this notebook shows beyond the quick start:
 import anndata
 import pandas as pd
 from cacoa import tl, pl
-N_CORES, N_PERM = 16, 999
+N_CORES, N_PERM = 4, 999
 ```
 
 ## Initialization
@@ -214,15 +214,13 @@ pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition
     
 
 
-The oligodendrocytes show a condition structure on the embedding, and the AD nuclei of the OPCs sit on one side of their
-cluster; the other cell types mix.
+The oligodendrocytes separate by condition on the embedding, and the AD nuclei of the OPCs sit on one side of their cluster.
 
 ## The model
 
 ### The design
 
-The associations between the covariates (the tested one framed) and their balance between the two arms; `batch` is named
-explicitly:
+We first check how the covariates relate to the condition and to each other (`batch` is named explicitly):
 
 
 ```python
@@ -247,10 +245,13 @@ pl.design_balance(meta, "condition", covariates=design_covs);
     
 
 
-Each batch holds one condition, so a batch effect cannot be told from the disease effect, and the technical summaries are
-nearly batch-level quantities, tied to the condition too.
+Each batch holds one condition, so a batch effect cannot be separated from the disease effect, and the technical summaries
+are nearly batch-level quantities, tied to the condition as well.
 
 ### What the covariates explain
+
+The covariate screen tests each covariate against the sample-to-sample expression distances of every cell type, alone (rings)
+and adjusted for the other covariates (dots):
 
 
 ```python
@@ -276,10 +277,12 @@ pl.covariate_summary(screen, mode="marginal");
     
 
 
-Alone (rings), the condition is associated with the four glial types and the mitochondrial fraction with all five tested
-types. Adjusted for each other, with twelve samples, no covariate is significant in OPCs, astrocytes or oligodendrocytes: the
-condition and the batch-level technical summaries cannot be told apart (in microglia and neurons the partial test falls back to
-the marginal one).
+Alone, the condition is associated with the four glial types, the mitochondrial fraction with all five tested types.
+Adjusted for each other, no covariate is significant in the OPCs, astrocytes or oligodendrocytes: with twelve samples the
+condition and the batch-level technical summaries cannot be told apart.
+
+The variance partition: the share of the between-sample variation explained only by the condition, only by the mitochondrial
+fraction, only by sex, and jointly:
 
 
 ```python
@@ -293,7 +296,7 @@ pl.variance_partition(parts);
     
 
 
-The sample maps (MDS of the sample distances), over all cell types and for the composition, the batch as the shape:
+The sample maps place the samples by their expression distances over all cell types and by their composition:
 
 
 ```python
@@ -330,8 +333,8 @@ pl.sample_map(Dc, meta, color_by="condition", shape_by="batch", title="compositi
     
 
 
-The two samples of a batch are neighbors, and the batch explains more of the distances than the condition: sample and batch
-effects cannot be told apart in this design.
+The two samples of a batch are neighbors, and the batch explains more of the distances than the condition: in this design,
+sample and batch effects cannot be told apart.
 
 Metadata separation: every usable column of the sample table against the expression distances combined over all cell types.
 
@@ -349,7 +352,8 @@ pl.metadata_separation(sep);
 
 ### Setting the model
 
-The model contains the condition only; the reference level is `Control`. With 6 + 6 samples all 924 relabelings are enumerated.
+Here we test the effect of the *condition*, with `Control` as the reference. With 6 + 6 samples, all 924 permutations of the condition labels
+are enumerated.
 
 
 ```python
@@ -372,6 +376,8 @@ model
 ## Composition
 
 ### Cluster-based
+
+We estimate the change in each cell type's abundance relative to the others:
 
 
 ```python
@@ -410,6 +416,19 @@ pl.predicted_composition(comp);
     
 
 
+The samples behind these estimates, women and men as different symbols:
+
+
+```python
+pl.composition_samples(comp, n_top=6, shape_by="sex", sample_meta=meta);
+```
+
+
+    
+![png](alz_cacoa_files/output_28_0.png)
+    
+
+
 ### Cluster-free
 
 The density map in diffusion neighborhoods of the cell graph:
@@ -422,7 +441,7 @@ pl.density_map(adata, dm);
 
 
     
-![png](alz_cacoa_files/output_28_0.png)
+![png](alz_cacoa_files/output_30_0.png)
     
 
 
@@ -430,8 +449,8 @@ pl.density_map(adata, dm);
 
 ### Cluster-based
 
-The size of each cell type's shift from the distance model, its significance from gsd; the margin counts the genes changed at a
-gene-level FDR of 10 %.
+We estimate how far each cell type's expression moves between the conditions (the distance model), with its significance from
+gsd; the margin counts the genes changed at a gene-level FDR of 10 %:
 
 
 ```python
@@ -442,14 +461,11 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](alz_cacoa_files/output_30_0.png)
+![png](alz_cacoa_files/output_32_0.png)
     
 
 
-The genes behind the shifts of the cell types that change most:
-
-Five of the six cell types shift significantly; the astrocytes, oligodendrocytes and OPCs most, the neurons within the noise
-band. `endo` has too few samples with 10 nuclei for a size.
+Five of the six cell types shift significantly, the astrocytes, oligodendrocytes and OPCs most; the neuron shift lies within the permutation range. The genes behind the largest shifts:
 
 
 ```python
@@ -458,11 +474,11 @@ pl.shift_genes(gs);
 
 
     
-![png](alz_cacoa_files/output_33_0.png)
+![png](alz_cacoa_files/output_34_0.png)
     
 
 
-The dispersion change (`effect="var"`) and the oligodendrocytes in detail:
+The dispersion change asks whether the samples of one condition vary more among themselves; the oligodendrocytes in detail:
 
 
 ```python
@@ -471,7 +487,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](alz_cacoa_files/output_35_0.png)
+![png](alz_cacoa_files/output_36_0.png)
     
 
 
@@ -482,16 +498,17 @@ pl.shift_detail(sh, "oligo", meta);
 
 
     
-![png](alz_cacoa_files/output_36_0.png)
+![png](alz_cacoa_files/output_37_0.png)
     
 
 
-Only the oligodendrocytes are significantly more heterogeneous in AD, and the detail shows why: the AD samples form two
-groups, `AD3`/`AD4` (the female batch with control-like technical metrics) and the other four.
+Only the oligodendrocytes are significantly more heterogeneous in AD. The AD samples form two groups, `AD3`/`AD4` (one batch,
+technically like the controls) and the other four: the dispersion effect is the batch structure.
 
 ### Cluster-free
 
-`keep_genes=True` keeps the per-gene evidence of the map, for the gene programs below.
+The expression-shift map tests every neighborhood with the same statistic; `keep_genes=True` keeps the per-gene evidence for the
+gene programs below.
 
 
 ```python
@@ -501,7 +518,7 @@ pl.shift_map(adata, sm);
 
 
     
-![png](alz_cacoa_files/output_39_0.png)
+![png](alz_cacoa_files/output_40_0.png)
     
 
 
@@ -515,36 +532,41 @@ pl.map_summary_plot(adata, sm);
 
 
     
-![png](alz_cacoa_files/output_41_0.png)
+![png](alz_cacoa_files/output_42_0.png)
     
 
 
 
     
-![png](alz_cacoa_files/output_41_1.png)
+![png](alz_cacoa_files/output_42_1.png)
     
 
 
 #### Gene programs
 
-Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
-changes over the nuclei (descriptive: found and described on the same data).
+Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
+cells and cluster their effects (log fold changes) by their correlation over the cells, each cell weighted by the precision of
+its estimate, into 10 programs (as in R). Clustering the effects rather than the z-scores keeps the statistical power, which is
+high for every gene in well-sampled regions, out of the similarity. The programs are numbered from the most localized (program 1)
+to the broadest; they are found and described on the same data, so they are descriptive.
 
 
 ```python
-programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000, n_programs=15)
+programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000)
 pl.program_scores(adata, programs);
 ```
 
 
     
-![png](alz_cacoa_files/output_43_0.png)
+![png](alz_cacoa_files/output_44_0.png)
     
 
 
+Per program, its genes most correlated with the program's score:
+
 
 ```python
-programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).groupby("program").head(8)
+programs.top_genes()
 ```
 
 
@@ -568,104 +590,98 @@ programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).gr
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>gene</th>
+      <th>n_genes</th>
+      <th>localization</th>
+      <th>top_genes</th>
+    </tr>
+    <tr>
       <th>program</th>
-      <th>cell_frac</th>
-      <th>mean_abs_z</th>
+      <th></th>
+      <th></th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>20</th>
-      <td>MYO9B</td>
-      <td>P1</td>
-      <td>0.868568</td>
-      <td>3.668367</td>
+      <th>P1</th>
+      <td>59</td>
+      <td>0.8557</td>
+      <td>FAT3, PTN, PCDH7, CTNND2, MFF, CIRBP</td>
     </tr>
     <tr>
-      <th>23</th>
-      <td>HSP90AB1</td>
-      <td>P1</td>
-      <td>0.857202</td>
-      <td>3.590197</td>
+      <th>P2</th>
+      <td>69</td>
+      <td>0.8194</td>
+      <td>LIFR, SMOC1, ZMYND8, ZFPM2, HES5, AGO4</td>
     </tr>
     <tr>
-      <th>25</th>
-      <td>SLC38A2</td>
-      <td>P1</td>
-      <td>0.854515</td>
-      <td>3.699375</td>
+      <th>P3</th>
+      <td>114</td>
+      <td>0.7577</td>
+      <td>NKAIN3, BCL2, ESRRG, NRXN1, APC, GPM6A</td>
     </tr>
     <tr>
-      <th>26</th>
-      <td>PTGES3</td>
-      <td>P1</td>
-      <td>0.852449</td>
-      <td>3.425880</td>
+      <th>P4</th>
+      <td>152</td>
+      <td>0.5736</td>
+      <td>IL1RAPL1, CREB5, ANK3, TMEFF2, CTNNA3, PDE1C</td>
     </tr>
     <tr>
-      <th>36</th>
-      <td>ERBB2IP</td>
-      <td>P1</td>
-      <td>0.818454</td>
-      <td>3.541224</td>
+      <th>P5</th>
+      <td>149</td>
+      <td>0.5075</td>
+      <td>MIR219A2, SLC24A2, PDE1A, PPP1R14A, AK5, ST18</td>
     </tr>
     <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
+      <th>P6</th>
+      <td>99</td>
+      <td>0.4588</td>
+      <td>RP11-116O11.1, LUZP2, OPCML, AGAP1, XYLT1, C1o...</td>
     </tr>
     <tr>
-      <th>160</th>
-      <td>AC012593.1</td>
-      <td>P9</td>
-      <td>0.634015</td>
-      <td>2.645875</td>
+      <th>P7</th>
+      <td>91</td>
+      <td>0.3062</td>
+      <td>HSPA1A, KAZN, CSMD1, KCNMB4, MICU3, CTD-2341M24.1</td>
     </tr>
     <tr>
-      <th>190</th>
-      <td>SNHG25</td>
-      <td>P9</td>
-      <td>0.611697</td>
-      <td>2.403602</td>
+      <th>P8</th>
+      <td>88</td>
+      <td>0.3001</td>
+      <td>LRRC3B, CHD9, SLC4A4, SLC1A2, TNIK, SPARCL1</td>
     </tr>
     <tr>
-      <th>208</th>
-      <td>KLC1</td>
-      <td>P9</td>
-      <td>0.598677</td>
-      <td>2.394839</td>
+      <th>P9</th>
+      <td>58</td>
+      <td>0.2680</td>
+      <td>RP13-143G15.4, MT-ATP6, MT-CO3, MT-CO2, MT-ND1...</td>
     </tr>
     <tr>
-      <th>215</th>
-      <td>MAGI1</td>
-      <td>P9</td>
-      <td>0.594441</td>
-      <td>2.522519</td>
-    </tr>
-    <tr>
-      <th>224</th>
-      <td>ITPR2</td>
-      <td>P9</td>
-      <td>0.589791</td>
-      <td>2.589464</td>
+      <th>P10</th>
+      <td>121</td>
+      <td>0.1498</td>
+      <td>CCK, ZNF281, EIF4A2, EEPD1, GRIK2, FGF14</td>
     </tr>
   </tbody>
 </table>
-<p>117 rows × 4 columns</p>
 </div>
 
 
 
-As in R, 15 programs (`n_programs`; None chooses the number by the silhouette). The split-sample test finds programs on a
-random half of the samples and tests each one on the other half; with three against three samples, the group-level test cannot
-go below 0.1:
+Most programs follow one or two cell types, often in opposite directions. P2 is higher in the AD OPCs and lower in the AD
+astrocytes (`LIFR`, `SMOC1`); P1 is higher in the neurons and the microglia and lower in the astrocytes (`FAT3`, `PTN`). The two are
+nearly tied in localization and come in the opposite order in R. P3 and P7 are higher in the oligodendrocytes (P7 with the
+heat-shock gene `HSPA1A`), P4 and P5 lower there, P5 with genes of mature oligodendrocytes (`ST18`, `SLC24A2`, `MIR219A2`). P8 is
+lower in the astrocytes, with their glutamate transporter and bicarbonate cotransporter genes (`SLC1A2`, `SLC4A4`) and `SPARCL1`.
+P9 holds the mitochondrial transcripts (`MT-CO2`, `MT-CYB`), higher in the neurons and the microglia; in nuclei these often
+reflect the preparation rather than the biology.
+
+Programs found and described on the same data are descriptive. The split-sample test finds programs on one half of the
+samples and tests them on the other half; with three against three samples, the group-level test cannot go below 0.1:
 
 
 ```python
-split = tl.gene_program_split_test(adata, model, n_programs=8, n_cores=N_CORES, scale=sm.scale if sm.scale is not None else 0.05)
+split = tl.gene_program_split_test(adata, model, n_programs=8, n_permutations=N_PERM, n_cores=N_CORES)
 split.summary
 ```
 
@@ -708,78 +724,80 @@ split.summary
   <tbody>
     <tr>
       <th>P1</th>
-      <td>57</td>
-      <td>4803</td>
+      <td>187</td>
+      <td>4415</td>
       <td>0.000000</td>
-      <td>1.966885</td>
-      <td>0.1</td>
+      <td>1.467054</td>
+      <td>0.096</td>
     </tr>
     <tr>
       <th>P2</th>
-      <td>152</td>
-      <td>4803</td>
-      <td>0.026234</td>
-      <td>1.929199</td>
-      <td>0.1</td>
+      <td>290</td>
+      <td>4415</td>
+      <td>0.000000</td>
+      <td>1.326545</td>
+      <td>0.096</td>
     </tr>
     <tr>
       <th>P3</th>
-      <td>78</td>
-      <td>4803</td>
-      <td>0.014158</td>
-      <td>1.738951</td>
-      <td>0.1</td>
+      <td>51</td>
+      <td>4415</td>
+      <td>0.000000</td>
+      <td>1.093818</td>
+      <td>0.190</td>
     </tr>
     <tr>
       <th>P4</th>
-      <td>183</td>
-      <td>4803</td>
-      <td>0.000416</td>
-      <td>1.423391</td>
-      <td>0.1</td>
+      <td>109</td>
+      <td>4415</td>
+      <td>0.098075</td>
+      <td>1.736226</td>
+      <td>0.096</td>
     </tr>
     <tr>
       <th>P5</th>
-      <td>157</td>
-      <td>4803</td>
-      <td>0.059963</td>
-      <td>1.732759</td>
-      <td>0.1</td>
+      <td>55</td>
+      <td>4415</td>
+      <td>0.000000</td>
+      <td>0.443092</td>
+      <td>0.190</td>
     </tr>
     <tr>
       <th>P6</th>
-      <td>90</td>
-      <td>4803</td>
+      <td>72</td>
+      <td>4415</td>
       <td>0.000000</td>
-      <td>1.353332</td>
-      <td>0.1</td>
+      <td>1.078575</td>
+      <td>0.190</td>
     </tr>
     <tr>
       <th>P7</th>
-      <td>255</td>
-      <td>4803</td>
-      <td>0.252759</td>
-      <td>1.956391</td>
-      <td>0.1</td>
+      <td>186</td>
+      <td>4415</td>
+      <td>0.000000</td>
+      <td>1.841082</td>
+      <td>0.096</td>
     </tr>
     <tr>
       <th>P8</th>
-      <td>28</td>
-      <td>4803</td>
-      <td>0.000000</td>
-      <td>0.533710</td>
-      <td>0.1</td>
+      <td>50</td>
+      <td>4415</td>
+      <td>0.000680</td>
+      <td>1.732926</td>
+      <td>0.096</td>
     </tr>
   </tbody>
 </table>
 </div>
 
-
+With three against three samples in the test half, the group-level p-value cannot go much below 0.1 (0.096 here), and cell by cell
+the programs are hardly called (in at most 10 % of the nuclei). Another split of these twelve samples calls most programs in
+nearly all nuclei: with so few samples per half, the test says little either way.
 
 ## Differential expression and its function
 
-Pseudobulk limma-voom on the same model (positive: higher in AD). The nuclei are shallow, so genes are kept when detected in at
-least 1 % of the nuclei of a cell type.
+Differential expression asks which genes change, so that the change can be interpreted functionally. We run pseudobulk
+limma-voom on the same model, keeping genes detected in at least 1 % of a cell type's nuclei (the nuclei are shallow):
 
 
 ```python
@@ -964,7 +982,7 @@ pl.de_counts(de);
 
 
     
-![png](alz_cacoa_files/output_49_0.png)
+![png](alz_cacoa_files/output_52_0.png)
     
 
 
@@ -975,7 +993,7 @@ pl.volcano(de, "astro");
 
 
     
-![png](alz_cacoa_files/output_50_0.png)
+![png](alz_cacoa_files/output_53_0.png)
     
 
 
@@ -992,7 +1010,7 @@ pl.enrichment(enr);
 
 
     
-![png](alz_cacoa_files/output_53_0.png)
+![png](alz_cacoa_files/output_56_0.png)
     
 
 
@@ -1140,65 +1158,86 @@ enr.results["astro"].head(15)[["term", "size", "NES", "padj"]]
 
 
 
-## The 10x batches
+## Controlling for the batch
 
-The grouping term `(1 | batch)` exchanges the condition between whole batches instead of samples. The estimates do not change;
-the number of independent units does (20 arrangements of six batches, smallest attainable p-value 0.1 with the mirror ties).
+Each 10x run pooled two patients of the same condition, so the batches are nested within the condition, and samples from one
+batch share its technical effects. The model above treats the 12 samples as independent replicates. Here we control for the
+batch with the grouping term `(1 | batch)`: the condition labels are permuted between whole batches rather than between samples, so
+the test compares three AD batches with three control batches. The effect estimates are unchanged; the number of
+independent observations drops from 12 to 6.
 
 
 ```python
 model_b = tl.set_model(adata, "~ condition + (1 | batch)", "condition", sample_meta=meta)
+comp_b = tl.composition(adata, model_b, n_randomizations=N_PERM)
 gs_b = tl.expression_shifts(adata, model_b, n_permutations=N_PERM)
 sh_b = tl.expression_shifts(adata, model_b, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-comp_b = tl.composition(adata, model_b, n_randomizations=N_PERM)
-print("samples as units"); pl.expression_shifts(sh, gsd=gs);
-print("batches as units"); pl.expression_shifts(sh_b, gsd=gs_b);
+dm_b = tl.density_map(adata, model_b, n_permutations=N_PERM, n_cores=N_CORES)
+sm_b = tl.shift_map(adata, model_b, n_permutations=N_PERM, n_cores=N_CORES)
 ```
 
-    samples as units
-
-
-
-    
-![png](alz_cacoa_files/output_56_1.png)
-    
-
-
-    batches as units
-
-
-
-    
-![png](alz_cacoa_files/output_56_3.png)
-    
-
+Composition without (left) and with (right) control for the batch:
 
 
 ```python
-print("samples as units"); pl.composition(comp, center="none");
-print("batches as units"); pl.composition(comp_b, center="none");
+import matplotlib.pyplot as plt
+fig, axs = plt.subplots(1, 2, figsize=(13, 4.8))
+pl.composition(comp, title="~ condition", ax=axs[0], show=False)
+pl.composition(comp_b, title="~ condition + (1 | batch)", ax=axs[1], show=False)
+plt.tight_layout(); plt.show()
 ```
 
-    samples as units
+
+    
+![png](alz_cacoa_files/output_61_0.png)
+    
+
+
+Expression shifts without (top) and with (bottom) control for the batch:
+
+
+```python
+pl.expression_shifts(sh, gsd=gs, title="~ condition");
+pl.expression_shifts(sh_b, gsd=gs_b, title="~ condition + (1 | batch)");
+```
+
+
+    
+![png](alz_cacoa_files/output_63_0.png)
+    
 
 
 
     
-![png](alz_cacoa_files/output_57_1.png)
+![png](alz_cacoa_files/output_63_1.png)
     
 
 
-    batches as units
+The cluster-free maps (adjusted z-scores) without (left) and with (right) control for the batch:
 
+
+```python
+fig, axs = plt.subplots(2, 2, figsize=(11, 10))
+pl.density_map(adata, dm, panels="z_adj", titles=["density: ~ condition"], ax=axs[0, 0], show=False)
+pl.density_map(adata, dm_b, panels="z_adj", titles=["density: ~ condition + (1 | batch)"], group_key=None, ax=axs[0, 1], show=False)
+pl.shift_map(adata, sm, panels="z_adj", titles=["expression shift: ~ condition"], ax=axs[1, 0], show=False)
+pl.shift_map(adata, sm_b, panels="z_adj", titles=["expression shift: ~ condition + (1 | batch)"], group_key=None, ax=axs[1, 1], show=False)
+plt.tight_layout(); plt.show()
+```
 
 
     
-![png](alz_cacoa_files/output_57_3.png)
+![png](alz_cacoa_files/output_65_0.png)
     
 
 
-Is the batch a unit? The sample distances left after the condition is removed, colored by the batch and the mitochondrial
-fraction:
+With six batches, three per condition, there are only 20 permutations, and each gives the same statistic as its mirror image
+(the two labels swapped), so no p-value can fall below 0.1. The loadings and shifts are unchanged, but after correction across
+cell types none remains significant, and the maps detect no significant region: with batch-level replication, this design has too little
+power to detect the changes.
+
+Is controlling for the batch warranted? The sample distances left after the condition is removed, colored by the batch and the
+mitochondrial fraction:
 
 
 ```python
@@ -1209,19 +1248,20 @@ for col in ["batch", "median.pct.mt"]:
 
 
     
-![png](alz_cacoa_files/output_59_0.png)
+![png](alz_cacoa_files/output_67_0.png)
     
 
 
 
     
-![png](alz_cacoa_files/output_59_1.png)
+![png](alz_cacoa_files/output_67_1.png)
     
 
 
-It is: the two samples of a batch lie together after the condition is removed, so the 12 samples are not 12 independent
-observations, and the batch-level test has too few arrangements to be significant. The rest of the notebook keeps the per-sample
-model; its p-values should be read with this in mind.
+It is: the two samples of a batch lie together after the condition is removed. Patients processed in the same batch are more
+similar than patients of the same condition processed in different batches, so the 12 samples are not 12 independent
+observations. The p-values of the model without batch control are therefore optimistic, while the batch-controlled test is
+underpowered. We continue with the model without batch control and interpret its p-values with this caveat.
 
 ## Robustness
 
@@ -1234,11 +1274,16 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](alz_cacoa_files/output_62_0.png)
+![png](alz_cacoa_files/output_70_0.png)
     
 
 
-The fit diagnostics for the shifts and the composition:
+Leaving out `AD3` or `AD4` increases the shift in every cell type: they pull the AD mean toward the controls.
+
+The fit diagnostics show, for each sample and cell type, how far the sample lies from its fitted position (left) and how much
+it moves the estimate (right). Things to look for: a row that stands out in every cell type (a sample unlike the rest of its
+group), rows that move together (samples that share something the model does not include), and one condition systematically
+further from its fit (a condition that is more heterogeneous).
 
 
 ```python
@@ -1247,9 +1292,12 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](alz_cacoa_files/output_64_0.png)
+![png](alz_cacoa_files/output_72_0.png)
     
 
+
+The two samples of each batch move together: `AD3` and `AD4` lie furthest from the AD fit in the oligodendrocytes, and the AD
+samples are on the whole further from their fit than the controls (the heterogeneity of the dispersion test).
 
 
 ```python
@@ -1258,11 +1306,13 @@ pl.fit_diagnostics(comp, meta);
 
 
     
-![png](alz_cacoa_files/output_65_0.png)
+![png](alz_cacoa_files/output_74_0.png)
     
 
 
-The shifts refitted with the technical summaries added one at a time and together:
+In the composition the residuals again come in batch pairs.
+
+We refit the shifts with the technical summaries added one at a time and together:
 
 
 ```python
@@ -1274,12 +1324,12 @@ pl.sensitivity(sens);
 
 
     
-![png](alz_cacoa_files/output_67_0.png)
+![png](alz_cacoa_files/output_77_0.png)
     
 
 
 The four glial types stay significant in all five models, and adjusting for the mitochondrial fraction makes their shifts
-larger rather than smaller; the small neuron shift loses significance.
+larger, not smaller; the small neuron shift loses significance. The same check for the composition:
 
 
 ```python
@@ -1290,32 +1340,14 @@ pl.sensitivity(csens);
 
 
     
-![png](alz_cacoa_files/output_69_0.png)
+![png](alz_cacoa_files/output_79_0.png)
     
 
 
 ## Summary
 
-- AD against control shifts the expression of the glia most (astrocytes, oligodendrocytes, OPCs, then the microglia); the
-  composition moves toward oligodendrocytes and away from OPCs, and the density map finds the same without the annotation.
-- The AD oligodendrocytes are more heterogeneous, and the heterogeneity is the batch structure.
-- The batch is nested in the condition and the technical summaries are batch-level quantities. Adjusting for the summaries does
-  not remove the glial shifts, but with the batch as the unit nothing is significant: a batch effect confounded with the disease
-  cannot be excluded from these data.
-
-
-```python
-import importlib.metadata as im
-{m: im.version(m) for m in ["cacoa", "numpy", "pandas", "scipy", "anndata"]}
-```
-
-
-
-
-    {'cacoa': '0.0.1',
-     'numpy': '2.5.5',
-     'pandas': '3.1.1',
-     'scipy': '1.18.1',
-     'anndata': '0.13.4'}
-
-
+- AD shifts the expression of the glia most: astrocytes, oligodendrocytes and OPCs, then the microglia. The composition moves
+  toward oligodendrocytes and away from OPCs; the density map finds the same without the annotation.
+- The gene programs follow one or two glial types each, often in opposite directions (OPCs against astrocytes); the AD astrocytes
+  express less of their glutamate transporter (`SLC1A2`) and add a reactive and immune signature.
+- The batch is nested in the condition. Adjusting for the technical summaries does not remove the glial shifts, but with control for the batch nothing is significant: a batch effect confounded with the disease cannot be excluded from these data.

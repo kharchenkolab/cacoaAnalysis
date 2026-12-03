@@ -18,13 +18,14 @@ gsea.available <- file.exists(params$inputs) &&
 
 Perez et al. (2022, Science) profiled peripheral blood mononuclear cells (PBMC) of 162 patients with systemic lupus
 erythematosus (SLE) and 99 healthy donors by multiplexed scRNA-seq. The data come from CELLxGENE with the authors' annotation
-(11 populations), at most 600 cells per donor: 156,456 cells of 261 donors. The donors were processed in four cohorts (`C1`-`C4`);
-the study records their ancestry, sex and age and, for the patients, the disease state at sampling (`flare`, `managed`, `treated`).
+(11 populations), at most 600 cells per donor: 156,456 cells of 261 donors. The donors were processed in four cohorts
+(`C1`-`C4`); the study records their ancestry, sex and age and, for the patients, the disease state at sampling (`flare`,
+`managed`, `treated`).
 
 What this notebook shows beyond the quick start:
 
-- a large cohort with **covariates and a processing cohort**: age and ancestry adjusted for, the cohort as a grouping term, and
-  which results depend on that choice;
+- a large cohort with **covariates and a processing cohort**: every main result is computed without adjustment (`~ condition`)
+  and adjusted for age and ancestry with permutations within processing cohorts, side by side;
 - a contrast that **cannot be separated from the processing cohort** (flare against managed disease), and how the model report
   and a check on the healthy donors show it;
 - differential expression and its functional interpretation (the interferon signature of SLE), next to the expression shifts.
@@ -41,7 +42,6 @@ state, processing cohort, ancestry, sex, age, the number of cells and the median
 
 ```{r load}
 d <- readRDS(params$inputs)
-summary(d$sample.meta)
 table(d$sample.meta$condition, d$sample.meta$cohort)
 ```
 
@@ -55,27 +55,22 @@ cao$sample.groups.palette <- c(Healthy = "#4575b4", SLE = "#d73027")
 ```
 
 ```{r embedding, fig.width = 11, fig.height = 5}
-cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.1, alpha = 0.1, font.size = c(2, 3))
+cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.1, alpha = 0.1)
 ```
-
-The embedding separates the monocytes (classical `cM`, non-classical `ncM`) and conventional dendritic cells (`cDC`), the CD4 and
-CD8 T cells (`T4`, `T8`), the NK and B cells, and small groups of plasmablasts (`PB`), plasmacytoid dendritic cells (`pDC`),
-proliferating lymphocytes (`Prolif`) and progenitors (`Progen`).
 
 ## The model
 
 ### The design
 
-```{r check-design}
-print(cao$checkDesign(test = "condition"))
+The associations among the sample-level variables, and their balance between the two conditions:
+
+```{r plot-design-assoc, fig.width = 6, fig.height = 5}
+design <- cao$checkDesign(test = "condition")
+cao$plotDesign("associations")
 ```
 
 ```{r plot-design-balance, fig.width = 10, fig.height = 5}
 cao$plotDesign("balance")
-```
-
-```{r plot-design-assoc, fig.width = 6, fig.height = 5}
-cao$plotDesign("associations")
 ```
 
 `disease_state` is defined only for the patients and determines the condition: it is the variable of a second contrast, not a
@@ -84,12 +79,11 @@ ancestry: the cohorts differ in whom they recruited.
 
 ### What the covariates explain
 
-```{r screen}
-cao$screenCovariates(covariates = c("condition", "cohort", "ethnicity", "sex", "age", "median.umi"), n.permutations = 199)
-cao$test.results$covariate.screen
-```
+The covariate screen tests each variable against the between-donor expression distances of every cell type, alone and next to
+the others:
 
-```{r plot-screen, fig.width = 9, fig.height = 4.5}
+```{r screen, fig.width = 9, fig.height = 4.5}
+cao$screenCovariates(covariates = c("condition", "cohort", "ethnicity", "sex", "age", "median.umi"), n.permutations = 199)
 cao$plotCovariateScreen()
 ```
 
@@ -97,28 +91,27 @@ cao$plotCovariateScreen()
 cao$plotCovariateSummary()
 ```
 
-The variance partition: the part of each cell type's between-donor variation that only the condition, the cohort, the ancestry or
-the age explains, and the shared part.
+The variance partition splits each cell type's between-donor variation into the parts only the condition, the cohort, the
+ancestry or the age explains, and the shared part:
 
 ```{r plot-varpart, fig.width = 9, fig.height = 4.5}
 cao$plotVariancePartition(c("condition", "cohort", "ethnicity", "age"))
 ```
 
-The processing cohort is associated with the expression of every screened cell type and explains far more of the between-donor
-variation than the condition: about 14 % against 3 % in the CD4 T cells, 11 % against 4 % in the classical monocytes. Ancestry,
-age and sex explain a percent or two each. The median UMI count per cell differs between the cohorts (association 0.61) and is
-associated with expression in its own right.
+The processing cohort is associated with the expression of every cell type and explains far more of the between-donor variation
+than the condition: about 14 % against 3 % in the CD4 T cells, 11 % against 4 % in the classical monocytes. Ancestry, age and sex
+explain a percent or two each. The median UMI count differs between the cohorts and is associated with expression in its own
+right.
 
-Metadata separation: every column of the sample table against the expression distances combined over all cell types (the screen's
-"all cell types" row, each column alone):
+Metadata separation, every column of the sample table against the expression distances combined over all cell types:
 
 ```{r metadata-separation, fig.width = 6, fig.height = 4}
 cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-The sample maps place the donors by the distances of their profiles: the classical monocytes, all cell types together, and the
-composition; color is the cohort, shape the condition.
+The sample maps place the donors by the distances of their profiles (classical monocytes, all cell types, composition); color is
+the cohort, shape the condition:
 
 ```{r plot-sample-maps, fig.width = 15, fig.height = 4.5}
 cowplot::plot_grid(cao$plotSampleDistances(cell.type = "cM", color.by = "cohort", shape.by = "condition"),
@@ -126,37 +119,46 @@ cowplot::plot_grid(cao$plotSampleDistances(cell.type = "cM", color.by = "cohort"
                    cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
 ```
 
-On the expression maps the cohort explains 17-18 % of the distances and the condition 6-8 %: the donors group by cohort first
-(`C1` and `C4` apart from `C2`), and within a cohort by condition. The composition is much less structured by the cohort (4 %).
+The donors group by cohort first (`C1` and `C4` apart from `C2`; 17-18 % of the distances) and by condition within a cohort
+(6-8 %). The composition is much less structured by the cohort (4 %).
 
-### Setting the model
+### Two models
 
-The model adjusts for age and ancestry and treats the cohort as a grouping term: `(1 | cohort)` is not fitted, it restricts the
-relabeling of the condition to within cohorts, so that no cohort difference can enter the null distribution as a condition
-effect. Sex is left out (17 men) and so is the median UMI count; the sensitivity analysis adds them.
+Here we compare two models throughout. The **unadjusted** model tests the condition alone. The **adjusted** model adds age and
+ancestry as covariates and controls for the processing cohort with the grouping term `(1 | cohort)`: the cohort is not estimated
+as an effect, but the condition is permuted only within cohorts, so differences between cohorts cannot pass for a condition
+effect. Sex (17 men) and the median UMI count are left out; the sensitivity analysis adds them.
 
 ```{r set-model}
 cao$setModel(~ condition + age + ethnicity + (1 | cohort), test = "condition")
 cao$model
 ```
 
-The condition is exchanged within the cohorts, and within each cohort among donors of the same ancestry (9 strata). The 38
-healthy donors of `C1` and the 3 African American patients of `C3` are in strata that hold only one condition and keep their
-label, so 220 of the 261 donors can change their value. Age is continuous, so the exchange of the rows of the design within
-cohorts is approximate (the note says so).
+The condition is exchanged within cohorts, and within each cohort among donors of the same ancestry (9 strata). The 38 healthy
+donors of `C1` and the 3 African American patients of `C3` keep their label, so 220 of the 261 donors can change their value. Age
+is continuous, so the exchange of rows within cohorts is approximate (the note).
+
+The adjusted model is the stored one; the unadjusted model is passed to each analysis as a temporary model, with its result under
+its own name.
 
 ## Composition
 
 ### Cluster-based
 
-```{r composition, fig.width = 8, fig.height = 5.5}
+The composition test under both models:
+
+```{r composition, fig.width = 15, fig.height = 5.5}
 cao$estimateComposition()
-cao$plotComposition()
+cao$estimateComposition(formula = ~ condition, test = "condition", name = "coda.plain")
+cowplot::plot_grid(cao$plotComposition(name = "coda.plain", title = "unadjusted: ~ condition"),
+                   cao$plotComposition(title = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
 ```
 
-The classical monocytes and proliferating cells expand in SLE (adjusted p 0.0004), the non-classical monocytes too (0.028); the
-CD4 T cells (0.0004), B cells (0.012) and NK cells (0.022) contract. The plasmacytoid dendritic cells (`pDC`) point down but do
-not pass (0.082).
+Both models find the expansion of the classical monocytes and proliferating cells and the loss of CD4 T, B and NK cells. They
+differ in the plasmacytoid dendritic cells (`pDC`): depleted without adjustment (adjusted p 0.0002), not with it (0.082). The
+sensitivity analysis below traces this to the grouping term.
+
+The adjusted fit in more detail: the contrast tree, the predicted proportions, and the donors' own proportions (shape: sex):
 
 ```{r contrast-tree, fig.width = 10, fig.height = 6}
 cao$plotContrastTree()
@@ -166,10 +168,8 @@ cao$plotContrastTree()
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-The donors' own proportions, for the cell types with the smallest p-values:
-
 ```{r composition-samples, fig.width = 13, fig.height = 8.5}
-cao$plotCompositionSamples(n.top = 8)
+cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
 The changes are shifts of broad distributions, not of a few donors: the patients' classical-monocyte fractions overlap those of
@@ -177,34 +177,42 @@ the healthy donors over most of their range.
 
 ### Cluster-free
 
-```{r density, fig.width = 15, fig.height = 5}
+The density map under both models (adjusted z-scores; outlined: regions called at FDR 10 %):
+
+```{r density, fig.width = 13, fig.height = 5.5}
 cao$estimateDensityMap()
-cao$plotDensityMap()
+cao$estimateDensityMap(formula = ~ condition, test = "condition", name = "cell.density.plain")
+cowplot::plot_grid(cao$plotDensityMap(name = "cell.density.plain", panels = "z.adj", titles = c(z.adj = "unadjusted: ~ condition")),
+                   cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2)
 ```
 
-The density map agrees with the composition: the classical monocytes gain density, most of the CD4 T cells lose it (outlined:
-the regions called at FDR 10 %).
+The two models differ most here. Without adjustment the map finds significant changes across the whole embedding: the monocyte
+gain and the CD4 T-cell loss, and also lower density in the NK, B and plasmacytoid dendritic cells, higher in the proliferating
+cells, and a mix of gains and losses in the CD8 T cells. With adjustment, only the monocyte gain and the CD4 T-cell loss remain.
+When the condition is permuted across cohorts, the cohorts' different compositions are attributed to the condition; when it is
+permuted within cohorts, they are not.
 
 ## Expression shifts
 
 ### Cluster-based
 
-```{r shifts}
+The expression shifts under both models (size from the distance model, significance from gsd; the margin counts the genes
+changed at a gene-level FDR of 10 %):
+
+```{r shifts, fig.width = 16, fig.height = 5.5}
 cao$estimateExpressionShifts()
-cao$test.results$expression.shifts
+cao$estimateExpressionShifts(formula = ~ condition, test = "condition", name = "shifts.plain")
+cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.plain", title = "unadjusted: ~ condition"),
+                   cao$plotExpressionShifts(title = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
 ```
 
-```{r plot-shifts, fig.width = 9, fig.height = 5.5}
-cao$plotExpressionShifts()
-```
+All seven major populations shift under both models, the classical monocytes and CD4 T cells most (normalized shift 0.17 with
+adjustment), the conventional dendritic cells and NK cells least (0.07). The adjustment shrinks the magnitudes by 5-20 %. The
+plasmacytoid dendritic cells shift only without adjustment (adjusted p 0.001; 0.29 with it), from a handful of donors with
+enough cells. The plasmablasts, plasmacytoid dendritic cells and proliferating cells have too few donors with 10 or more cells for
+a magnitude under the adjusted model.
 
-All seven major populations shift (adjusted p 0.0014), and so do the proliferating cells (0.005); the plasmablasts and
-plasmacytoid dendritic cells do not (0.31 and 0.29), and they, like the proliferating cells, have too few donors with 10 or more
-cells for a magnitude. The classical monocytes and CD4 T cells shift most (normalized shift 0.17), the conventional dendritic
-cells and NK cells least (0.07). The margin counts the genes changed at a gene-level FDR of 10 %: from 422 in `cDC` to about
-1,600-1,700 in `cM` and `T4`.
-
-The genes behind the shifts of the cell types that change most (dots: changed at a gene-level FDR of 10 %):
+The genes behind the shifts of the cell types that change most (adjusted model; dots: changed at a gene-level FDR of 10 %):
 
 ```{r shift-genes, fig.width = 7, fig.height = 8}
 cao$plotExpressionShiftGenes()
@@ -216,30 +224,34 @@ The dispersion effect asks whether the patients differ more from each other than
 cao$plotExpressionShifts(effect = "var")
 ```
 
-They do, in all seven populations, most in the CD4 T cells (log2 ratio of the spreads 0.40) and least in the conventional
-dendritic cells (0.11): beyond the common shift, the patients vary more among themselves.
+They do, in all seven populations, most in the CD4 T cells (log2 ratio of the spreads 0.40), least in the conventional dendritic
+cells (0.11).
+
+The classical monocytes in detail: the donors on the adjusted distances (left), the distances between pairs of donors within and
+between the conditions (middle), and each donor's dispersion (right):
 
 ```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
 cao$plotShiftDetail("cM")
 ```
 
-The detail of the classical monocytes: the donors on the adjusted distances (left), the distances between pairs of donors within
-each condition and between them (middle), and each donor's dispersion (right). Pairs of patients are about as different as pairs
-of a patient and a healthy donor, and both more than pairs of healthy donors: the shift and the larger spread of the patients
-together make the total difference.
+Pairs of patients are about as different as a patient and a healthy donor, and both more than pairs of healthy donors: the shift
+and the larger spread of the patients together make the difference.
 
 ### Cluster-free
 
-```{r shift-map, fig.width = 15, fig.height = 5}
+The expression-shift map under both models (adjusted z-scores):
+
+```{r shift-map, fig.width = 13, fig.height = 5.5}
 cao$estimateShiftMap()
-cao$plotShiftMap(font.size = c(2, 3))
+cao$estimateShiftMap(formula = ~ condition, test = "condition", name = "shift.map.plain")
+cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.plain", panels = "z.adj", titles = c(z.adj = "unadjusted: ~ condition")),
+                   cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2)
 ```
 
-The shift map calls nearly every cell: the expression change of SLE reaches every population, so the map adds no localization
-beyond the cell-type test here.
+The shift map finds significant changes in nearly every cell under both models: the expression change of SLE reaches every
+population, with or without adjustment.
 
-Per cell type, the maps are summarized by a group-level permutation test of the type's mean statistic: the density map (left) and
-the shift map (right).
+Per cell type, a group-level test of each map (adjusted model): the density map (left) and the shift map (right).
 
 ```{r map-summary, fig.width = 11, fig.height = 4.5}
 cao$estimateMapSummary("cell.density")
@@ -247,28 +259,49 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-The shift summaries are significant for all eleven populations. The density summaries largely repeat the composition
-(proliferating cells and monocytes gain, CD4 T and B cells lose density) and differ from it for two cell types: the CD8 T cells
-lose density although their loading is not significant, and the NK cells, depleted in the composition, show no significant
-density change.
+The shift summaries are significant for all eleven populations. The density summaries largely repeat the composition and differ
+from it in two cell types: the CD8 T cells lose density although their loading is not significant, and the NK cells, depleted in
+the composition, show no significant density change.
+
+## Which results depend on the model
+
+The sensitivity analysis refits the shifts under alternative adjustment sets (199 permutations per model): without covariates,
+without each adjusting covariate, without the grouping term, with each covariate the screen flags (median UMI count, sex), and
+with both.
+
+```{r sensitivity, fig.width = 12, fig.height = 9}
+print(cao$checkSensitivity(n.permutations = 199))
+cao$plotSensitivity()
+```
+
+The seven major populations are significant in all eight models, with magnitudes in a narrow range: both conditions are present
+in three of the four cohorts, so the cohort changes little for SLE against healthy donors. The pDC magnitude rests on a few
+donors, changes sign between models and is never significant.
+
+The same for the composition:
+
+```{r sensitivity-composition, fig.width = 12, fig.height = 11}
+print(cao$checkSensitivity(analysis = "composition", n.permutations = 199))
+cao$plotSensitivity(analysis = "composition")
+```
+
+Five cell types (proliferating cells, classical and non-classical monocytes, CD4 T and B cells) are significant in all eight
+models. The pDC depletion is significant only without the grouping term (`minus (1 | cohort)`, as in the unadjusted model): it
+arises only when the condition is permuted across cohorts. The NK depletion holds in every model except the one without age; the
+cDC depletion appears only without ancestry or without covariates.
 
 ## Differential expression and its function
 
-Pseudobulk limma-voom on the same model. The grouping term enters limma as a random intercept per cohort: one correlation between
-the donors of a cohort, shared by the genes of a cell type and estimated from them.
+Pseudobulk limma-voom on the adjusted model; the grouping term enters limma as a random intercept per cohort (one within-cohort
+correlation per cell type, estimated from its genes):
 
-```{r de}
+```{r de, fig.width = 8, fig.height = 4.5}
 cao$estimateDEPerCellType(test = "limma-voom")
-head(cao$test.results$de[["cM"]]$res[, c("Gene", "log2FoldChange", "pvalue", "padj", "CellFrac")], 10)
-```
-
-```{r plot-de-counts, fig.width = 8, fig.height = 4.5}
 cao$plotDECounts()
 ```
 
 The classical monocytes have the most DE genes (about 1,100), the conventional dendritic cells the fewest (about 70). The counts
-follow the number of cells and donors per type as much as the size of the change, which is why the shift plot shows them only as
-a margin.
+follow the number of cells and donors as much as the size of the change, which is why the shift plot shows them only as a margin.
 
 ```{r plot-volcano, fig.width = 6, fig.height = 5}
 cao$plotVolcano(cell.types = "cM")
@@ -276,6 +309,8 @@ cao$plotVolcano(cell.types = "cM")
 
 Most of the top genes of the classical monocytes are interferon-stimulated (EPSTI1, IFITM3, IRF7, LY6E, ISG15, IFI6, IFI44,
 IFI44L): the interferon signature known from SLE blood, a positive control for the analysis.
+
+Gene-set enrichment (GSEA on GO biological processes) of each cell type's ranked DE genes:
 
 ```{r gsea, eval = gsea.available}
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
@@ -291,67 +326,13 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.me
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-The top terms of the classical monocytes:
-
 ```{r plot-gsea-cm, eval = gsea.available, fig.width = 8, fig.height = 7}
 cao$plotEnrichment(cell.type = "cM", name = "GSEA", genes = "up", n = 15)
 ```
 
-In every population the leading increased terms are the antiviral and interferon responses (defense response to virus, negative
-regulation of viral genome replication, type I interferon), strongest in the monocytes. The leading decreased term is
-cytoplasmic translation, followed by ribosome biogenesis, in every population except the conventional dendritic cells, where it is
-weak.
-
-## What the covariates change
-
-The same contrast without covariates and without the grouping term, stored under separate names:
-
-```{r plain}
-cao$setModel(~ condition, test = "condition", verbose = FALSE)
-cao$estimateComposition(name = "coda.plain")
-cao$estimateExpressionShifts(name = "shifts.plain", verbose = FALSE)
-cao$setModel(~ condition + age + ethnicity + (1 | cohort), test = "condition", verbose = FALSE)
-```
-
-```{r plain-vs-adjusted, fig.width = 14, fig.height = 5.5}
-cowplot::plot_grid(cao$plotComposition(name = "coda.plain") + ggplot2::ggtitle("~ condition"),
-                   cao$plotComposition() + ggplot2::ggtitle("~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.plain") + ggplot2::ggtitle("~ condition"),
-                   cao$plotExpressionShifts() + ggplot2::ggtitle("~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
-```
-
-Without covariates the plasmacytoid dendritic cells are depleted (adjusted p 0.0002) and their expression shifts (0.001); with
-them neither passes. The other results hold, and the shift magnitudes shrink by 5-20 % with the adjustment.
-
-The sensitivity analysis refits the result under alternative adjustment sets: without covariates, without each adjusting
-covariate, without the grouping term, with each covariate the screen flags (the median UMI count, sex) and with both (199
-relabelings per model).
-
-```{r sensitivity}
-print(cao$checkSensitivity(n.permutations = 199))
-```
-
-```{r plot-sensitivity, fig.width = 12, fig.height = 9}
-cao$plotSensitivity()
-```
-
-The seven major populations are significant in all eight models, with magnitudes in a narrow range: for SLE against healthy
-donors the cohort changes little, because both conditions are present in three of the four cohorts. The pDC magnitude rests on a
-handful of donors with enough cells; it is estimated in a few models only, changes sign between them and is never significant.
-
-```{r sensitivity-composition}
-print(cao$checkSensitivity(analysis = "composition", n.permutations = 199))
-```
-
-```{r plot-sensitivity-composition, fig.width = 12, fig.height = 11}
-cao$plotSensitivity(analysis = "composition")
-```
-
-Five cell types (proliferating cells, classical and non-classical monocytes, CD4 T and B cells) are significant in all eight
-models. The pDC depletion is significant only without the grouping term (`minus (1 | cohort)`, like the plain model above) and
-lies within the band of shuffled labels in the others;
-the NK depletion is significant in every model except the one without age; the cDC depletion only without ancestry or without
-covariates.
+In every population the leading increased terms are the antiviral and interferon responses, strongest in the monocytes. The
+leading decreased terms are cytoplasmic translation and ribosome biogenesis, in every population except the conventional
+dendritic cells.
 
 ## Flare against managed disease
 
@@ -360,7 +341,7 @@ table(d$sample.meta$disease_state, d$sample.meta$cohort)
 ```
 
 All 13 flare samples were processed in cohort `C3`, which holds a single managed patient; the other managed patients are in `C2`
-and `C4`. With the cohort as a grouping term, the model report says what is left to relabel:
+and `C4`. Here we set the contrast with the cohort as a grouping term and read the model report:
 
 ```{r flare-model}
 patients <- rownames(d$sample.meta)[d$sample.meta$disease_state %in% c("flare", "managed")]
@@ -370,8 +351,8 @@ cao$model
 ```
 
 Within `C3` the disease state can only be exchanged among the donors of one ancestry that hold both states: 5 of the 159 patients
-can change their value, there are 5 distinct relabelings, and the smallest attainable p-value is 0.2. Nothing can be tested, and
-the model report says so before any analysis is run.
+can change their value, there are 5 distinct permutations, and the smallest attainable p-value is 0.2. Nothing can be tested, and
+the report says so before any analysis is run.
 
 ```{r flare-sample-maps, fig.width = 11, fig.height = 4.5}
 cowplot::plot_grid(cao$plotSampleDistances(color.by = "cohort", shape.by = "disease_state"),
@@ -379,25 +360,24 @@ cowplot::plot_grid(cao$plotSampleDistances(color.by = "cohort", shape.by = "dise
 ```
 
 The flare samples (triangles, all in `C3`) lie in one region of each map, next to the managed patients of `C4`; the cohort
-explains 16 % of the distances, the disease state 4-5 %. On the map one cannot tell which of the two separates the flare samples.
+explains 16 % of the distances, the disease state 4-5 %. The map cannot tell which of the two separates them.
 
-Without the grouping term the contrast can be tested, but whatever differs between cohort `C3` and the others becomes part of
-the flare effect:
+Without the grouping term the contrast can be tested, but whatever differs between cohort `C3` and the others becomes part of the
+flare effect. The composition and the shifts of that model:
 
 ```{r flare-unblocked, fig.width = 13, fig.height = 5}
 cao$setModel(~ disease_state + age + ethnicity, test = "disease_state: flare vs managed", verbose = FALSE)
 cao$estimateComposition(name = "coda.flare")
-cao$estimateExpressionShifts(name = "shifts.flare", verbose = FALSE)
+cao$estimateExpressionShifts(name = "shifts.flare")
 cowplot::plot_grid(cao$plotComposition(name = "coda.flare", center = "none"),
                    cao$plotExpressionShifts(name = "shifts.flare"), ncol = 2, rel_widths = c(1, 1.2))
 ```
 
-Without the cohort, flare and managed disease differ in the expression of every major population (adjusted p 0.001), with larger
-normalized shifts (0.13-0.24) than between SLE and healthy donors; in the composition only the conventional dendritic cells are
-depleted (0.004).
+Flare and managed disease then differ in the expression of every major population (adjusted p 0.001), with larger shifts
+(0.13-0.24) than SLE against healthy donors; in the composition only the conventional dendritic cells are depleted (0.004).
 
-Whether these differences belong to the flare or to the cohort can be checked on the healthy donors, who have no disease state:
-the healthy donors of `C3` against those of the other cohorts, with the same covariates.
+The healthy donors, who have no disease state, show what the cohort alone does. Here we compare the healthy donors of `C3` with
+those of the other cohorts, with the same covariates:
 
 ```{r cohort-healthy, fig.width = 13, fig.height = 5}
 cao$excludeSamples(NULL)
@@ -405,16 +385,16 @@ sm <- cao$sample.meta; sm$cohort.C3 <- factor(ifelse(sm$cohort == "C3", "C3", "o
 cao$excludeSamples(rownames(d$sample.meta)[d$sample.meta$condition != "Healthy"])
 cao$setModel(~ cohort.C3 + age + ethnicity, test = "cohort.C3: C3 vs other", verbose = FALSE)
 cao$estimateComposition(name = "coda.c3.healthy")
-cao$estimateExpressionShifts(name = "shifts.c3.healthy", verbose = FALSE)
+cao$estimateExpressionShifts(name = "shifts.c3.healthy")
 cowplot::plot_grid(cao$plotComposition(name = "coda.c3.healthy", center = "none"),
                    cao$plotExpressionShifts(name = "shifts.c3.healthy"), ncol = 2, rel_widths = c(1, 1.2))
 ```
 
 The 7 healthy donors of `C3` differ from the 92 others in the expression of all seven populations (adjusted p 0.0014-0.004), in
 the T and B cells by about as much as flare from managed disease (0.17-0.19); their composition does not differ. The expression
-differences between flare and managed disease are therefore of the kind the processing cohort alone produces, and these data
-cannot attribute them to the flare. The cDC depletion is not seen between the cohorts in healthy donors, but 7 healthy donors give
-that comparison little power. Separating the two would need flare and managed samples within the same cohorts.
+differences between flare and managed disease are of the kind the processing cohort alone produces, and these data cannot
+attribute them to the flare. The cDC depletion is not seen between healthy donors of different cohorts, but 7 donors give that
+comparison little power. Separating the two would need flare and managed samples within the same cohorts.
 
 ```{r restore-model}
 cao$excludeSamples(NULL)
@@ -423,7 +403,7 @@ cao$setModel(~ condition + age + ethnicity + (1 | cohort), test = "condition", v
 
 ## Robustness
 
-How much each donor moves each shift when it is left out:
+How much each donor moves each shift when it is left out (adjusted model):
 
 ```{r plot-influence, fig.width = 8, fig.height = 5}
 cao$plotSampleInfluence()
@@ -431,23 +411,34 @@ cao$plotSampleInfluence()
 
 With 261 donors no single donor moves a shift by much.
 
-The fit diagnostics: each donor's residual in each cell type and its influence on the estimate, for the shifts (colored by the
-cohort) and the composition.
+The fit diagnostics place each donor relative to the model's fit: for the shifts, the distance of its profile from its fitted
+position, relative to a typical donor (log2). What to look for: a group of donors systematically above zero is more dispersed than
+the model's typical donor; one systematically below, more homogeneous. A difference by condition is the dispersion effect seen
+above; a difference by a variable outside the model points to structure the model does not explain. Colored by the condition
+(left) and by the cohort (right):
 
-```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
-cao$plotFitDiagnostics("expression.shifts", color.by = "cohort")
+```{r fit-diagnostics-shifts, fig.width = 14, fig.height = 5.5}
+cowplot::plot_grid(cao$plotFitDiagnostics("expression.shifts", what = "residual", color.by = "condition"),
+                   cao$plotFitDiagnostics("expression.shifts", what = "residual", color.by = "cohort"), ncol = 2)
 ```
+
+The patients sit above zero and the healthy donors below in most cell types, most clearly in the CD4 and CD8 T cells and the
+classical monocytes: the patients are more dispersed, which is the dispersion effect found above. Colored by cohort, the lowest
+values belong to `C1`, which holds only healthy donors: part of the healthy donors' homogeneity is a property of this cohort. No
+donor lies beyond the dotted line.
+
+For the composition, the studentized residual of each cell type's log ratio, colored by the disease state; values beyond 3 mark
+donors whose proportion the model does not anticipate:
 
 ```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
 cao$plotFitDiagnostics("composition", color.by = "disease_state")
 ```
 
-In the shifts, the donors of `C1`, all healthy, lie closer to their fitted position than the other donors, most in the monocytes
-and T cells: part of the healthy donors' smaller spread is a property of this cohort. No donor changes a shift or a loading by a
-standard error. The composition residuals beyond three belong mostly to managed patients, with the flare patients
-over-represented for their number.
+The residuals beyond three belong mostly to managed patients, with the flare patients over-represented for their number. No donor
+changes a loading by a standard error (right panel).
 
-The donor distances left after the model's fixed part (condition, age, ancestry) is removed, colored by what the model leaves out:
+The donor distances left after the model's fixed part (condition, age, ancestry) is removed, colored by variables not included
+in the model:
 
 ```{r residual-maps, fig.width = 15, fig.height = 4.5}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "cohort", shape.by = "condition"),
@@ -456,24 +447,18 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "coho
 ```
 
 The cohort still structures the residual distances (11 %): as a grouping term its differences are not fitted, but the condition
-is relabeled only within cohorts, so they do not enter the comparison. Sex explains almost nothing (17 men), the disease state 1 %.
+is permuted only within cohorts, so they do not enter the comparison. Sex explains almost nothing (17 men), the disease state 1 %.
 
 ## Summary
 
-- SLE against healthy donors, adjusted for age and ancestry and relabeled within processing cohorts: the classical monocytes and
-  proliferating cells expand, the CD4 T, B and NK cells contract, and all seven major populations shift in expression, the
-  classical monocytes and CD4 T cells most. The patients are also more heterogeneous than the healthy donors.
+- SLE against healthy donors: the classical monocytes and proliferating cells expand, the CD4 T, B and NK cells contract, and all
+  seven major populations shift in expression, the classical monocytes and CD4 T cells most. The patients are also more
+  heterogeneous than the healthy donors.
+- The unadjusted and the adjusted model agree on all of this. They differ in the plasmacytoid dendritic cells, whose depletion and
+  shift appear only when the condition is permuted across processing cohorts.
 - The DE behind the shifts is led by the interferon response in every population; translation and ribosome biogenesis go down.
 - The processing cohort is the largest structured source of variation in the expression, but both conditions are present in three
-  of the four cohorts, and ignoring it changes little for SLE against healthy donors.
-- The model matters for the plasmacytoid dendritic cells: their depletion is significant only when the condition is relabeled
-  across cohorts, and their shift only without covariates; every other result is stable across the alternative models.
+  of the four cohorts, so it changes little for SLE against healthy donors.
 - Flare against managed disease cannot be separated from the processing cohort: with the cohort as a grouping term nothing can be
-  tested (5 relabelings), and without it the expression differences are as broad as those the cohort alone produces among healthy
+  tested (5 permutations), and without it the expression differences are as broad as those the cohort alone produces among healthy
   donors.
-
-## Session info
-
-```{r session-info}
-sessionInfo()
-```

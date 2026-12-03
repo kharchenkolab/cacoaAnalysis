@@ -16,13 +16,15 @@ the Cacoa preprint: 17 samples of 10 patients, 7 of them with both a tumor and a
 
 What this notebook shows beyond the quick start:
 
-- a **paired design**: the grouping term `(1 | patient)` relabels the condition within patients, compared with the unpaired model,
-  with the patient as a fitted factor and, for the composition and the DE, with a random intercept per patient;
+- a **paired design**: the grouping term `(1 | patient)` restricts the permutations of the condition to within patients, so each tumor is compared
+  with the normal skin of the same patient. Each main result is shown for
+  the unpaired and the paired model side by side, and for the patient as a fitted factor or a random intercept where these apply;
 - populations present in one condition only (the tumor-specific keratinocytes), left out of the composition test;
 - the expression-shift map on two cell graphs;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.""")
 nb.code(f"""import anndata
 import pandas as pd
+import matplotlib.pyplot as plt
 from cacoa import tl, pl
 N_CORES, N_PERM = {n_cores}, {n_perm}""")
 
@@ -45,19 +47,20 @@ nb.code("""screen = tl.screen_covariates(adata, covariates=["condition", "patien
 pl.covariate_screen(screen);""")
 nb.code("""parts = tl.variance_partition(adata, ["condition", "patient"], sample_meta=meta)
 pl.variance_partition(parts);""")
-nb.md("""Metadata separation: every usable column of the sample table against the expression distances combined over all cell types.""")
 nb.code("""sep = tl.screen_covariates(adata, sample_meta=meta, seed=1)
 pl.metadata_separation(sep);""")
-nb.md("""Once the condition is accounted for, the patient explains about as much of the between-sample variation as the condition in
-most cell types (its unique share in the variance partition). On its own it explains nothing (adjusted R² below zero on the
-sample map): the tumor-normal difference dominates the distances, and the patient differences show only within each arm. The
-condition separates the arms along the first axis:""")
+nb.md("""Once the condition is accounted for, the patient explains about as much of the between-sample variation as the condition in most
+cell types. On the sample maps the condition separates the arms along the first axis:""")
+nb.code("""D_kc = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="KC_Diff")
+pl.sample_map(D_kc, meta, color_by="patient", shape_by="condition", title="KC_Diff");""")
 nb.code("""D = tl.sample_space(adata, "expression", sample_meta=meta)
 pl.sample_map(D, meta, color_by="patient", shape_by="condition", title="all cell types");""")
 
 nb.md("""### Setting the model
 
-The pairing as a grouping term: `(1 | patient)` is not fitted, it restricts the relabeling of the condition to within patients.""")
+The pairing as a grouping term: `(1 | patient)` is not estimated as an effect; it restricts the permutations of the condition to within
+patients.
+Below, each main analysis is run with this model and with the unpaired model `~ condition`.""")
 nb.code("""model = tl.set_model(adata, "~ condition + (1 | patient)", "condition", sample_meta=meta)
 model""")
 
@@ -65,43 +68,73 @@ nb.md("""## Composition
 
 ### Cluster-based
 
-The tumor-specific keratinocytes (`TSK`) occur in tumors only and are left out of the test (`exclude_types`).""")
+The tumor-specific keratinocytes (`TSK`) occur in tumors only and are left out (`exclude_types`). Here we estimate the loadings
+without the pairing, with permutation within patients, and with a random intercept per patient (`random_baseline=True`):""")
 nb.code("""comp = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK")
-pl.composition(comp);""")
-nb.md("""The tumor-enriched dendritic cells (`PDC`, `ASDC`), B cells and macrophages rise; the differentiated and cycling keratinocytes
-and the eccrine cells take a smaller share of the tumors.""")
+comp_unpaired = tl.composition(adata, "~ condition", "condition", sample_meta=meta, n_randomizations=N_PERM, exclude_types="TSK")
+comp_random = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK", random_baseline=True)""")
+nb.code("""fig, axs = plt.subplots(1, 3, figsize=(18, 7))
+pl.composition(comp_unpaired, title="unpaired: ~ condition", ax=axs[0], show=False)
+pl.composition(comp, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
+pl.composition(comp_random, title="random intercept per patient", ax=axs[2]);""")
+nb.md("""The loadings hardly change; what changes is how far they stand out from the permutation null. Comparing samples within
+patients removes the patient differences: 2 cell types pass without the pairing, 7 with permutation within patients. With the
+random intercept the loadings are the same, but here the adjusted p-values stay just above 0.05 (R's random-intercept fit finds
+9). The share of each cell type's log-ratio variance between patients, from the random-intercept fit:""")
+nb.code("""comp_random.random["icc"].round(2)""")
+nb.md("""The samples' own proportions:""")
+nb.code("""pl.composition_samples(comp, n_top=8, ncols=4);""")
 nb.code("""pl.contrast_tree(comp);""")
 nb.code("""pl.predicted_composition(comp);""")
-nb.md("""The samples' own proportions:""")
-nb.code("""pl.composition_samples(comp, n_top=8);""")
 
-nb.md("""### Cluster-free""")
+nb.md("""### Cluster-free
+
+Here we compute the density map with the paired and the unpaired model:""")
 nb.code("""dm = tl.density_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
-pl.density_map(adata, dm);""")
-nb.md("""The density map finds the same changes without the annotation: denser in the tumors are the plasmacytoid dendritic cells, the
-macrophage and `CD1C` region and the `CLEC9A` dendritic cells; less dense are the basal and the differentiated keratinocytes.""")
+dm_unpaired = tl.density_map(adata, "~ condition", "condition", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)""")
+nb.code("""pl.density_map(adata, dm);""")
+nb.code("""fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
+pl.density_map(adata, dm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
+pl.density_map(adata, dm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);""")
 
 nb.md("""## Expression shifts
 
-### Cluster-based""")
+### Cluster-based
+
+Here we estimate the shifts with the paired model, the unpaired model and the patient as a fitted factor:""")
 nb.code("""gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
 sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-pl.expression_shifts(sh, gsd=gs);""")
-nb.md("""The genes behind the shifts of the cell types that change most:""")
-nb.md("""The tumor-only populations (`TSK`, `PDC`, B cells) cannot be tested. Of the 13 cell types with a measured shift, 12 shift
-significantly; only the MDSC do not. The keratinocyte states change most, followed by the fibroblasts and a group of immune and
-adnexal populations.""")
+alt = {"unpaired: ~ condition": "~ condition", "patient as a factor": "~ condition + patient"}
+alt_gs = {k: tl.expression_shifts(adata, f, "condition", sample_meta=meta, n_permutations=N_PERM) for k, f in alt.items()}
+alt_sh = {k: tl.expression_shifts(adata, f, "condition", sample_meta=meta, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
+          for k, f in alt.items()}""")
+nb.code("""pl.expression_shifts(sh, gsd=gs);""")
+nb.code("""fig, axs = plt.subplots(1, 3, figsize=(26, 6.5))
+pl.expression_shifts(alt_sh["unpaired: ~ condition"], gsd=alt_gs["unpaired: ~ condition"], show_genes=False, title="unpaired: ~ condition", ax=axs[0], show=False)
+pl.expression_shifts(sh, gsd=gs, show_genes=False, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
+pl.expression_shifts(alt_sh["patient as a factor"], gsd=alt_gs["patient as a factor"], show_genes=False, title="patient as a factor", ax=axs[2]);""")
+nb.md("""The grouping term only restricts the permutations, so the shifts are those of the unpaired model; what changes is the p-values.
+Permuting within patients allows far fewer distinct permutations, so the smallest attainable p-value rises (adjusted 0.014-0.019
+against 0.0018 unpaired) and the MDSC fall below the threshold: the paired analysis gains validity rather than power. The patient as a fitted factor
+makes the normalized shifts larger but leaves 6 residual degrees of freedom, and nothing passes. The genes behind the largest
+shifts:""")
 nb.code("""pl.shift_genes(gs);""")
 nb.code("""pl.expression_shifts(sh, effect="var");""")
 nb.code("""pl.shift_detail(sh, "Fibroblast", meta);""")
 
-nb.md("""### Cluster-free""")
-nb.md("""`keep_genes=True` keeps the per-gene evidence of the map, for the gene programs below.""")
+nb.md("""### Cluster-free
+
+Here we compute the expression-shift map with the paired model, keeping the per-gene evidence (`keep_genes=True`) for the gene
+programs below, and with the unpaired model:""")
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
-pl.shift_map(adata, sm);""")
+sm_unpaired = tl.shift_map(adata, "~ condition", "condition", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)""")
+nb.code("""pl.shift_map(adata, sm);""")
+nb.code("""fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
+pl.shift_map(adata, sm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
+pl.shift_map(adata, sm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);""")
 nb.md("""#### The map on another graph
 
-The same map on the Harmony graph of the same cells (`graph_key`, `basis`):""")
+Here we compute the same map on the Harmony graph of the same cells (`graph_key`, `basis`):""")
 nb.code("""sm_h = tl.shift_map(adata, model, graph_key="connectivities_harmony", n_permutations=N_PERM, n_cores=N_CORES)
 pl.shift_map(adata, sm_h, basis="X_umap_harmony");""")
 nb.md("""Per cell type, the group test of each map: the density map and the shift map on the preprint's graph, then the shift map on
@@ -109,72 +142,70 @@ the Harmony graph.""")
 nb.code("""pl.map_summary_plot(adata, dm);
 pl.map_summary_plot(adata, sm);
 pl.map_summary_plot(adata, sm_h);""")
-nb.md("""The shift map calls every cell type on both graphs. On the Harmony graph the tumor-only B cells and plasmacytoid dendritic
-cells are called in only 6 % and 4 % of their cells: there they form their own neighborhoods without normal cells, which cannot be
-compared between the conditions. Whether a population present in one condition only is compared at all depends on how the graph
-links it to the rest.""")
 nb.md("""#### Gene programs
 
-Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
-changes over the cells (descriptive: found and described on the same data). The 1,000 genes changed in the most cells are
-clustered (`max_genes`). Python clusters by the precision-weighted correlation of the changes, so its programs are not those of
-R's `estimateGenePrograms()`.""")
-nb.code("""programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000, n_programs=15)
+Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
+cells and cluster their effects (log fold changes) by their correlation over the cells, each cell weighted by the precision of
+its estimate, into 10 programs (as in R). Clustering the effects rather than the z-scores keeps the statistical power, which is
+high for every gene in well-sampled regions, out of the similarity. The programs are numbered from the most localized (program 1)
+to the broadest; they are found and described on the same data, so they are descriptive.""")
+nb.code("""programs, _ = tl.gene_programs(adata, model, shift_map=sm, max_genes=1000)
 pl.program_scores(adata, programs);""")
-nb.code("""programs.genes.sort_values(["program", "cell_frac"], ascending=[True, False]).groupby("program").head(8)""")
-nb.md("""As in R, 15 programs (`n_programs`; None chooses the number by the silhouette).
-
-The split-sample test finds programs on a random half of the samples and tests each one on the other half:""")
-nb.code("""split = tl.gene_program_split_test(adata, model, n_programs=8, n_cores=N_CORES, scale=sm.scale if sm.scale is not None else 0.05)
+nb.md("""Per program, its genes most correlated with the program's score:""")
+nb.code("""programs.top_genes()""")
+nb.md("""The programs separate the two compartments. P1, ribosomal-protein genes (`RPL23A`, `RPL18A`, `RPS2`), is higher in the tumor
+keratinocytes and lower in the macrophages and the CD1C dendritic cells. P2, P3 and P6 rise in the myeloid cells (P3 and P6 also in
+the T cells and the fibroblasts) and hold interferon-induced and antigen-processing genes (`ANKRD22`, `PSMB8`, `TAP1`). P4, P5, P7
+and P8 are lower in the tumor keratinocytes, P9 and P10 higher, P9 with the genes of activated keratinocytes `KRT6B` and `GJB2`.
+The programs and their order are those of R.""")
+nb.md("""To test the programs, the split-sample test finds them on a random half of the samples and tests each on the other half:""")
+nb.code("""split = tl.gene_program_split_test(adata, model, n_programs=8, n_permutations=N_PERM, n_cores=N_CORES)
 split.summary""")
-nb.md("""On the test half, the programs are called in 37-77 % of the tested cells. The group-level p-value is 0.085 for all of them:
-with about half of the 17 samples that is the smallest value the relabeling allows, so the per-cell calls carry the evidence.""")
+nb.md("""On the test half, all eight programs are called in 89-100 % of the tested cells (`called`), and the group-level p-value is 0.029
+for each of them.""")
 
 nb.md("""## Differential expression and its function
 
-Pseudobulk limma-voom on the same model; the grouping term enters as a random intercept per patient (one within-patient
-correlation per cell type, estimated from its genes).""")
+Here we run pseudobulk limma-voom with the pairing as a random intercept per patient (one within-patient correlation per cell type),
+with the unpaired model and with the patient as a fixed factor:""")
 nb.code("""de = tl.de_per_cell_type(adata, model, method="limma-voom")
+de_unpaired = tl.de_per_cell_type(adata, "~ condition", "condition", sample_meta=meta, method="limma-voom")
+de_fixed = tl.de_per_cell_type(adata, "~ condition + patient", "condition", sample_meta=meta, method="limma-voom")
 de.results["KC_Diff"].head(10)""")
+nb.md("""The number of DE genes (adjusted p < 0.05) per cell type under the three models:""")
+nb.code("""pd.DataFrame({name: {ct: int((t["padj"] < 0.05).sum()) for ct, t in d.results.items()}
+              for name, d in [("unpaired", de_unpaired), ("random intercept", de), ("patient as a fixed factor", de_fixed)]})""")
 nb.code("""pl.de_counts(de);""")
 nb.code("""pl.volcano(de, "Fibroblast");""")
+nb.md("""Gene-set enrichment (GSEA of the GO biological processes on the signed DE z-scores):""")
 nb.code("""enr = tl.enrichment(de, "GO:BP", method="gsea")
 pl.enrichment(enr);""")
-nb.md("""As in R, the keratinocytes carry the most enriched sets, and the immune populations lose cytoplasmic translation. The top gene
-sets of one cell type:""")
+nb.md("""The top gene sets of the fibroblasts:""")
 nb.code("""enr.results["Fibroblast"].head(15)[["term", "size", "NES", "padj"]]""")
 
-nb.md("""## What the pairing changes
+nb.md("""## Robustness
 
-The shifts refitted without the pairing, with the patient as a fitted factor and with the technical summaries:""")
+### Single samples
+
+The fit diagnostics show, for each sample and cell type, how far the sample lies from the fit (left) and how much leaving it out
+moves the estimate (right), colored by the median UMI count. Patterns to look for: a row with many dark tiles (one sample driving
+several results), a column (a cell type fit poorly), or a gradient along the color (a technical covariate missing from the model).""")
+nb.code("""pl.fit_diagnostics(sh, meta, variable="median.umi");""")
+nb.md("""The normal skin of patient P10 lies far from the other normal samples in the keratinocyte states and moves their shifts; the
+melanocyte shift rests mostly on one tumor (P2's).""")
+nb.code("""pl.fit_diagnostics(comp, meta, variable="median.umi");""")
+nb.md("""The sample distances left after the condition is removed, colored by the technical summaries:""")
+nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
+for col in ["median.umi", "n.cells"]:
+    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])""")
+
+nb.md("""### Other models
+
+Here we refit the shifts and the composition with the technical summaries added to the paired model:""")
 nb.code("""models = {"current": model.formula, "unpaired": "~ condition", "patient as a factor": "~ condition + patient",
           "plus n.cells": "~ condition + n.cells + (1 | patient)", "plus median.umi": "~ condition + median.umi + (1 | patient)"}
 sens = tl.check_sensitivity(adata, model, formulas=models, n_permutations=N_PERM, current=sh, current_gsd=gs)
 pl.sensitivity(sens);""")
-nb.md("""For the composition, the loadings without the pairing, with it, and with a random intercept per patient (`random_baseline=True`):""")
-nb.code("""comp_unpaired = tl.composition(adata, "~ condition", "condition", sample_meta=meta, n_randomizations=N_PERM, exclude_types="TSK")
-comp_random = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK", random_baseline=True)
-for c, title in [(comp_unpaired, "unpaired"), (comp, "paired: relabeling within patients"), (comp_random, "random intercept per patient")]:
-    print(title); pl.composition(c, center="none");""")
-nb.md("""The share of each cell type's log-ratio variance that lies between patients, from the random-intercept fit:""")
-nb.md("""Without the pairing, two cell types pass the adjustment (`PDC`, `ASDC`); with the relabeling within patients, seven. With the
-random intercept the loadings are as in R, but here no cell type passes (adjusted p 0.053 or more), while R's random-intercept
-fit calls nine: the random-baseline p-values differ between the two implementations.""")
-nb.code("""comp_random.random["icc"].round(2)""")
-nb.md("""For the DE, the random intercept against the unpaired model and the patient as a fixed factor:""")
-nb.code("""de_unpaired = tl.de_per_cell_type(adata, "~ condition", "condition", sample_meta=meta, method="limma-voom")
-de_fixed = tl.de_per_cell_type(adata, "~ condition + patient", "condition", sample_meta=meta, method="limma-voom")
-pd.DataFrame({name: {ct: int((t["padj"] < 0.05).sum()) for ct, t in d.results.items()}
-              for name, d in [("unpaired", de_unpaired), ("random intercept", de), ("patient as a fixed factor", de_fixed)]})""")
-
-nb.md("""## Robustness""")
-nb.code("""pl.sample_influence(sh, meta);""")
-nb.code("""pl.fit_diagnostics(sh, meta);""")
-nb.code("""pl.fit_diagnostics(comp, meta);""")
-nb.md("""The sample distances left after the condition is removed, colored by the technical summaries the model leaves out:""")
-nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
-for col in ["median.umi", "n.cells"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])""")
 nb.code("""csens = tl.check_composition_sensitivity(adata, model, formulas={k: v for k, v in models.items() if k != "patient as a factor"},
                                          n_permutations=N_PERM, current=comp, exclude_types="TSK")
 pl.sensitivity(csens);""")
@@ -182,9 +213,8 @@ pl.sensitivity(csens);""")
 nb.md("""## Summary
 
 - Tumor against normal skin is a strong contrast in almost every population, led by the keratinocyte states.
-- The patient pairing is a large second source of variation: as a grouping term it makes the composition test sharper, for the
-  expression shifts it changes little here, and as a fitted factor it spends most of the degrees of freedom.
-- In the DE, the random intercept per patient finds more genes than the unpaired model (in `KC_Diff`, 4,891 against 4,008).""")
-nb.code("""import importlib.metadata as im
-{m: im.version(m) for m in ["cacoa", "numpy", "pandas", "scipy", "anndata"]}""")
+- The patient pairing is a large second source of variation: as a grouping term it sharpens the composition test (7 cell types
+  against 2), for the expression shifts it leaves the estimates unchanged and raises the smallest attainable p-value, and as a
+  fitted factor it spends most of the degrees of freedom.
+- In the DE, the random intercept per patient finds more genes than the unpaired model.""")
 nb.write(f"{out}/scc_cacoa.ipynb")

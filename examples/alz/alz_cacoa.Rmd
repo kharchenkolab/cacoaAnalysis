@@ -23,8 +23,8 @@ and demultiplexed afterwards, so the six **batches are nested in the condition**
 
 What this notebook shows beyond the quick start:
 
-- a **batch nested in the condition**: it cannot be adjusted for, and the notebook shows what treating the batch as the unit of
-  the test (`(1 | batch)`) does to the p-values;
+- a **batch nested in the condition**: it cannot enter the model as a covariate; we compare the test without batch control with
+  one that controls for the batch by permuting the condition between whole batches (`(1 | batch)`);
 - technical covariates (the mitochondrial fraction, the UMI counts) that differ between the arms, and what adjusting for them
   does;
 - gene programs of the expression-shift map, as in the Cacoa preprint;
@@ -37,9 +37,8 @@ library(cacoa)
 ## Initialization
 
 `prepare_alz_inputs.R` (next to this notebook) builds the input from the Conos object of the preprint: the raw counts, the
-annotation of the study, the cell graph and embedding, a Harmony graph of the same nuclei (not used here), and the sample table:
-per patient the condition, the sex, the 10x batch and four technical summaries of its nuclei (number, median UMI and gene
-counts, median mitochondrial percentage).
+study's annotation, the cell graph and embedding, and the sample table (per patient: condition, sex, 10x batch, and four
+technical summaries of its nuclei).
 
 ```{r load}
 d <- readRDS(params$inputs)
@@ -57,14 +56,14 @@ cao$sample.groups.palette <- c(Control = "#4575b4", AD = "#d73027")
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.3, alpha = 0.3, font.size = 3)
 ```
 
-The oligodendrocytes show a condition structure on the embedding (the lower part mostly AD, the center mostly control), and
-the AD nuclei of the OPCs sit on one side of their cluster; the other cell types mix.
+The oligodendrocytes separate by condition on the embedding, and the AD nuclei of the OPCs sit on one side of their cluster.
 
 ## The model
 
 ### The design
 
-`batch` has six levels for twelve samples, so the design check sets it aside unless it is named:
+We first check how the covariates relate to the condition and to each other (`batch` has six levels for twelve samples, so it
+is named explicitly):
 
 ```{r check-design}
 print(cao$checkDesign(test = "condition", covariates = c("batch", "sex", "n.cells", "median.umi", "median.genes", "median.pct.mt")))
@@ -78,17 +77,17 @@ cao$plotDesign("associations")
 cao$plotDesign("balance")
 ```
 
-Each batch holds one condition, so a batch effect cannot be told from the disease effect: a model `~ condition + batch` cannot be
-built. The technical summaries are nearly batch-level quantities and so are tied to the condition too; the mitochondrial
-fraction differs most between the arms. Sex is balanced (two women per arm), but the two AD women share one batch.
+Each batch holds one condition, so a batch effect cannot be separated from the disease effect, and `~ condition + batch`
+cannot be fit. The technical summaries are nearly batch-level quantities and are therefore tied to the condition as well; the
+mitochondrial fraction differs most. Sex is balanced, but the two AD women share one batch.
 
 ### What the covariates explain
 
-The covariate screen tests each covariate against the sample-to-sample expression distances of every cell type, alone
-(marginal) and adjusted for the other screened covariates (partial):
+The covariate screen tests each covariate against the sample-to-sample expression distances of every cell type, alone (rings)
+and adjusted for the other covariates (dots):
 
 ```{r screen}
-cao$screenCovariates()
+screen <- cao$screenCovariates()
 ```
 
 ```{r plot-screen, fig.width = 9, fig.height = 3.8}
@@ -99,26 +98,20 @@ cao$plotCovariateScreen()
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-Alone (rings), the condition is associated with the expression distances of the four glial types (OPCs, astrocytes,
-oligodendrocytes, microglia), the mitochondrial fraction with all five tested types, and the UMI and gene counts with the
-oligodendrocytes and neurons. Adjusted for each other (filled dots), with twelve samples, no covariate is significant in OPCs,
-astrocytes or oligodendrocytes: the condition and the batch-level technical summaries cannot be told apart. In microglia and
-neurons (10 and 11 samples) the partial test falls back to the marginal one, as the subtitle says. Across cell types (the
-`global` column) the mitochondrial fraction (0.001), the condition (0.022) and the UMI and gene counts (0.016, 0.029) all stand
-out. `endo` (72 nuclei) has too few samples to be screened.
+Alone, the condition is associated with the four glial types, the mitochondrial fraction with all five tested types. Adjusted
+for each other, no covariate is significant in the OPCs, astrocytes or oligodendrocytes: with twelve samples the condition and
+the batch-level technical summaries cannot be told apart.
 
-The variance partition: the part of the between-sample variation only the condition, only the mitochondrial fraction or only
-the sex explains, and the shared part:
+The variance partition: the share of the between-sample variation explained only by the condition, only by the mitochondrial
+fraction, only by sex, and jointly:
 
 ```{r plot-varpart, fig.width = 9, fig.height = 4}
 cao$plotVariancePartition(c("condition", "median.pct.mt", "sex"))
 ```
 
-The condition and the mitochondrial fraction each have a unique share, largest in the oligodendrocytes and astrocytes for the
-condition and in the oligodendrocytes and neurons for the mitochondrial fraction; the sex explains little.
+The condition and the mitochondrial fraction each have a unique share; sex explains little.
 
-The sample maps: the samples in two dimensions (MDS of their distances), over all cell types and for the composition, the batch
-as the shape:
+The sample maps place the samples by their expression distances over all cell types and by their composition:
 
 ```{r plot-sample-maps, fig.width = 15, fig.height = 4}
 cowplot::plot_grid(
@@ -128,12 +121,10 @@ cowplot::plot_grid(
   ncol = 3)
 ```
 
-The first axis separates the four AD samples with a high mitochondrial fraction (`AD1_AD2`, `AD5_AD6`) from the controls; the
-female AD batch `AD3_AD4`, technically like the controls, lies apart on the second axis. The two samples of a batch are neighbors,
-and the batch explains more of the distances than the condition (adjusted R² 0.51 against 0.21), and of the composition even
-more (0.60 against 0.12, p 0.066): in this design, sample and batch effects cannot be told apart.
+The two samples of a batch are neighbors. The batch explains more of the distances than the condition (adjusted R² 0.51 against
+0.21), and of the composition even more (0.60 against 0.12): in this design, sample and batch effects cannot be told apart.
 
-Metadata separation, every column of the sample table on the distances combined over all cell types:
+Metadata separation, each column of the sample table on the distances combined over all cell types:
 
 ```{r metadata-separation, fig.width = 7, fig.height = 4}
 cao$estimateMetadataSeparation(show.warning = FALSE)
@@ -142,30 +133,29 @@ cao$plotMetadataSeparation()
 
 ### Setting the model
 
-The model contains the condition only; the reference level is `Control`.
+Here we test the effect of the *condition*, with `Control` as the reference:
 
 ```{r set-model}
 cao$setModel(~ condition, test = "condition")
 cao$model
 ```
 
-With 6 + 6 samples there are 924 relabelings, all enumerated. The statistics of the expression-shift and composition tests do
-not change when AD and Control are swapped, so each relabeling is tied with its mirror image and the smallest p-value these
-tests can reach is 2/924 = 0.0022.
+With 6 + 6 samples, all 924 permutations of the condition labels are enumerated. Because the shift and composition statistics
+are unchanged when the two labels are swapped, the smallest attainable p-value is 2/924 = 0.0022.
 
 ## Composition
 
 ### Cluster-based
+
+We estimate the change in each cell type's abundance relative to the others:
 
 ```{r composition, fig.width = 8, fig.height = 4.5}
 cao$estimateComposition()
 cao$plotComposition()
 ```
 
-Read against the reference set (astrocytes, endothelial cells, microglia and neurons, whose proportions do not change among
-themselves), AD samples have more oligodendrocytes and fewer OPCs (adjusted p 0.026 for both); the astrocyte loading is negative
-but not significant (0.16). The contrast tree explains the change with as few balances as possible: the root, OPCs, astrocytes
-and endothelial cells against neurons, microglia and oligodendrocytes, carries 70 % of it.
+AD samples have more oligodendrocytes and fewer OPCs (adjusted p 0.026 for both); the astrocyte loading is negative but not
+significant. The contrast tree summarizes the change with as few balances as possible:
 
 ```{r contrast-tree, fig.width = 7, fig.height = 5}
 cao$plotContrastTree()
@@ -176,27 +166,29 @@ cao$plotCodaCellTypes(value = "predicted")
 ```
 
 The predicted proportions do not depend on a reference: oligodendrocytes make up 46 % of the nuclei in the controls and 78 % in
-AD, astrocytes 27 % and 9 %, OPCs 17 % and 4 %.
+AD, astrocytes 27 % and 9 %, OPCs 17 % and 4 %. The samples behind these estimates, women and men as different symbols:
+
+```{r composition-samples, fig.width = 10, fig.height = 4}
+cao$plotCompositionSamples(n.top = 6, shape.by = "sex")
+```
 
 ### Cluster-free
 
 The density map asks the composition question in diffusion neighborhoods of the cell graph:
 
-```{r density, fig.width = 15, fig.height = 5}
+```{r density, fig.width = 13, fig.height = 4.6}
 cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-With 12 samples the map follows the type boundaries: the OPCs and astrocytes are depleted in AD and the oligodendrocytes denser,
-while the neurons, microglia and endothelial cells are not called (the per-type summary below gives the shares).
+The map follows the type boundaries: the OPCs and astrocytes are depleted in AD and the oligodendrocytes enriched.
 
 ## Expression shifts
 
 ### Cluster-based
 
-The size of each cell type's shift comes from the distances between the samples' pseudobulk profiles (the normalized shift, with
-the noise band of the relabelings and a jackknife interval); its significance comes from gsd, which sums the per-gene changes
-against a sampling-noise model. The margin counts the genes changed at a gene-level FDR of 10 %.
+We estimate how far each cell type's expression moves between the conditions (the normalized shift, with the range expected under permutation and a jackknife interval), with its significance from gsd; the margin counts the genes changed at a gene-level
+FDR of 10 %:
 
 ```{r shifts}
 cao$estimateExpressionShifts()
@@ -206,51 +198,44 @@ cao$estimateExpressionShifts()
 cao$plotExpressionShifts()
 ```
 
-Five of the six cell types shift significantly (adjusted p 0.0065-0.018). The astrocytes, oligodendrocytes and OPCs shift most
-(normalized shift 0.45-0.71), the microglia and neurons less (0.26 and 0.16; the neuron shift lies within the noise band of the
-relabelings although the gene-level test calls it). `endo` is tested in the samples with at least 5 nuclei and is not
-significant; too few samples have the 10 nuclei the magnitudes need, so it has no size. This matches the paper's emphasis on the
-glia.
+Five of the six cell types shift significantly (adjusted p 0.0065-0.018), the astrocytes, oligodendrocytes and OPCs most. The neuron shift lies within the permutation range, although the gene-level test finds it significant. `endo` has too few samples for a size. This
+matches the paper's emphasis on the glia.
 
-The genes behind the shifts of the cell types that change most (dots: changed at a gene-level FDR of 10 %, size |z|, color the
-log2 fold change):
+The genes behind the largest shifts (size: |z|, color: log2 fold change):
 
 ```{r shift-genes, fig.width = 7, fig.height = 8}
 cao$plotExpressionShiftGenes()
 ```
 
-Among them the reactive-astrocyte markers `GFAP`, `NEAT1` and `ITGB4` (up in astrocytes), the glucocorticoid-responsive `FKBP5`
-(up in all four glial types) and the microglial `CX3CR1` (down).
+Among them are the reactive-astrocyte markers `GFAP`, `NEAT1` and `ITGB4`, the glucocorticoid-responsive `FKBP5` (up in all four
+glial types) and the microglial `CX3CR1` (down).
 
-The dispersion change (`effect = "var"`: the log2 ratio of the within-condition spread, at equal numbers of nuclei per sample):
+The dispersion change asks whether the samples of one condition vary more among themselves:
 
 ```{r plot-var, fig.width = 8, fig.height = 3.5}
 cao$plotExpressionShifts(effect = "var")
 ```
 
-Only the oligodendrocytes are significantly more heterogeneous in AD (adjusted p 0.011). The astrocytes and OPCs carry a dagger:
-their numbers of nuclei are tied to the condition (the controls contribute many more of them), which makes the dispersion test
-anticonservative, and even so they are not significant. Where the oligodendrocyte heterogeneity comes from:
+Only the oligodendrocytes are significantly more heterogeneous in AD (adjusted p 0.011). The detail shows where this comes from:
 
 ```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
 cao$plotShiftDetail("oligo", label.samples = TRUE)
 ```
 
-The AD samples form two groups, `AD3`/`AD4` (the female batch with control-like technical metrics) and the other four, so the
-distances within AD span a wide range: the dispersion effect is the batch structure.
+The AD samples form two groups, `AD3`/`AD4` (one batch, technically like the controls) and the other four: the dispersion effect
+is the batch structure.
 
 ### Cluster-free
 
-The expression-shift map tests every neighborhood with the same per-gene statistic. `keep.genes = TRUE` keeps the per-gene
-evidence of the map, for the gene programs below.
+The expression-shift map tests every neighborhood with the same statistic; `keep.genes = TRUE` keeps the per-gene evidence for
+the gene programs below:
 
-```{r shift-map, fig.width = 15, fig.height = 5}
+```{r shift-map, fig.width = 13, fig.height = 4.6}
 cao$estimateShiftMap(keep.genes = TRUE)
 cao$plotShiftMap()
 ```
 
-The OPCs and astrocytes are shifted most, the oligodendrocytes least. Per cell type, both maps are summarized by an exact
-group-level permutation test of the type's mean statistic (labels: the share of the type's nuclei called at FDR 5 %):
+The OPCs and astrocytes shift most. Per cell type, both maps are summarized by a group-level test (labels: the share of the type's nuclei significant at FDR 5 %):
 
 ```{r map-summary, fig.width = 11, fig.height = 4.5}
 cao$estimateMapSummary("cell.density")
@@ -258,48 +243,60 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-The density change is significant in the OPCs (100 % of the nuclei called), astrocytes (99 %) and oligodendrocytes (85 %). The
-expression shift is significant in all six types, the endothelial cells included, which the per-type test could not resolve.
+The density change is significant in the OPCs, astrocytes and oligodendrocytes; the expression shift in all six types,
+including the endothelial cells that the per-type test could not resolve.
 
 #### Gene programs
 
-Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
-changes over the nuclei. Each program has a score per nucleus and member genes; programs found and described on the same data
-are descriptive. The 1,000 genes changed in the most nuclei are clustered (`n.top.genes`).
+Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
+cells and cluster their effects (log fold changes) by their correlation over the cells, each cell weighted by the precision of
+its estimate, into 10 programs. Clustering the effects rather than the z-scores keeps the statistical power, which is high for
+every gene in well-sampled regions, out of the similarity. The programs are numbered from the most localized (program 1) to the
+broadest; they are found and described on the same data, so they are descriptive.
 
 ```{r gene-programs}
-cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
+programs <- cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 ```
 
 ```{r gene-program-scores, fig.width = 13, fig.height = 9}
 cao$plotGeneProgramScores()
 ```
 
-Most programs are specific to one or a few cell types and run in either direction (program 8, for example, falls in the
-astrocytes and OPCs; program 10 rises in the same two). Program 1 is shared: it rises in every cell type. Its top genes, by the similarity of their profile to the program's score:
+Per program, its genes most correlated with the program's score:
+
+```{r gene-program-table}
+cao$getGenePrograms()
+```
+
+Most programs follow one or two cell types, often in opposite directions. Program 1 is higher in the AD OPCs and lower in the
+AD astrocytes (`LIFR`, `SMOC1`, below). Programs 3 and 7 are higher in the oligodendrocytes (program 7 with the heat-shock gene
+`HSPA1A`), programs 4 and 5 lower there, program 5 with genes of mature oligodendrocytes (`ST18`, `SLC24A2`, `MIR219A2`).
+Program 8 is lower in the astrocytes, with their glutamate transporter and bicarbonate cotransporter genes (`SLC1A2`, `SLC4A4`)
+and `SPARCL1`. Program 9 holds the mitochondrial transcripts (`MT-CO2`, `MT-CYB`), higher in the neurons and the microglia; in
+nuclei these often reflect the preparation rather than the biology.
+
+The genes of program 1:
 
 ```{r gene-program-genes, fig.width = 12, fig.height = 11}
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
-They are heat-shock and chaperone genes (`HSPA1A`, `HSP90AA1`, `DNAJB1`, `HSPB1`): a protein-folding stress response raised in AD
-nuclei of every type, the same signal as the shared protein-folding term of the enrichment below.
-
-The split-sample test finds programs on a random half of the samples and tests each one on the other half:
+Programs found and described on the same data are descriptive. The split-sample test finds programs on one half of the samples
+and tests them on the other half:
 
 ```{r gene-programs-split}
 split <- cao$testGeneProgramsSplit(n.programs = 8)
 split$summary
 ```
 
-On the test half each program is called in 42-100 % of the tested nuclei (`called`), but the group-level test of three against
-three samples has only 20 relabelings, so its p-value cannot go below 0.1 (`group.p.min`).
+With three against three samples in the test half, the group-level p-value cannot go much below 0.1 (0.096 here), and cell by cell
+the programs are hardly called (in at most 10 % of the nuclei). Another split of these twelve samples calls most programs in
+nearly all nuclei: with so few samples per half, the test says little either way.
 
 ## Differential expression and its function
 
-Differential expression asks which genes change, so that the change can be interpreted; it is not a measure of how much a cell
-type changed. Pseudobulk limma-voom on the same model; positive fold changes are higher in AD. Because the nuclei are shallow,
-genes are kept when detected in at least 1 % of the nuclei of a cell type (the default 5 % leaves a few hundred genes).
+Differential expression asks which genes change, so that the change can be interpreted functionally. We run pseudobulk
+limma-voom on the same model, keeping genes detected in at least 1 % of a cell type's nuclei (the nuclei are shallow):
 
 ```{r de}
 cao$estimateDEPerCellType(test = "limma-voom", min.cell.count = 5, min.cell.frac = 0.01)
@@ -310,17 +307,15 @@ head(cao$test.results$de[["astro"]]$res[, c("Gene", "log2FoldChange", "pvalue", 
 cao$plotDECounts()
 ```
 
-The astrocytes have the most DE genes (about 350), then the OPCs (about 240) and the oligodendrocytes (about 180), with few in the
-microglia and neurons; unlike the shift sizes, the OPCs come before the oligodendrocytes.
+The astrocytes have the most DE genes (about 350), then the OPCs and oligodendrocytes. The counts follow statistical power,
+not the size of the shift: the OPCs come before the oligodendrocytes here.
 
 ```{r plot-volcano, fig.width = 6.5, fig.height = 5}
 cao$plotVolcano(cell.types = "astro")
 ```
 
-Up in AD astrocytes: `GFAP`, `NEAT1`, `ITGB4`; most of the labeled genes are down (`NRXN1`, `NKAIN3`, `SLC6A1-AS1`, `GRM3`).
-
-Gene-set enrichment (GSEA over the GO biological processes) ranks the genes of each cell type by their signed DE z-score. The
-collapsed heatmaps group the enriched terms into clusters named by their most frequent words, one column per cell type:
+Gene-set enrichment (GSEA of the GO biological processes) ranks each cell type's genes by their signed DE z-score; the
+collapsed plots group related terms:
 
 ```{r gsea, eval = gsea.available}
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
@@ -336,56 +331,67 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 15, clust.me
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-Protein folding is up in the OPCs, neurons, microglia and astrocytes; the other up-regulated terms are cell-type specific:
-immune and defense responses in the astrocytes (with the reactive markers above), DNA metabolism, chromatin and the response to
-stress in the oligodendrocytes, ERAD and the response to nutrients in the microglia. The down-regulated terms are mostly synaptic,
-adhesion and projection programs of the OPCs, neurons and oligodendrocytes. The top terms of one cell type:
+Protein folding is up in the OPCs, neurons, microglia and astrocytes; immune and defense responses in the astrocytes. The
+down-regulated terms are mostly synaptic, adhesion and projection programs. The top terms of the astrocytes:
 
 ```{r plot-gsea-astro, eval = gsea.available, fig.width = 9, fig.height = 6}
 cao$plotEnrichment(cell.type = "astro", name = "GSEA", genes = "up", n = 15)
 ```
 
-## The 10x batches
+## Controlling for the batch
 
-The main model treats the 12 samples as 12 independent observations of the condition. The grouping term `(1 | batch)` treats the
-batch as the unit instead: the condition is then exchanged between whole batches. The estimates do not change (the grouping
-term is not fitted); the number of independent units does.
+Each 10x run pooled two patients of the same condition, so the batches are nested within the condition, and samples from one
+batch share its technical effects. The model above treats the 12 samples as independent replicates. Here we control for the
+batch with the grouping term `(1 | batch)`: the condition labels are permuted between whole batches rather than between samples, so
+the test compares three AD batches with three control batches. The effect estimates are unchanged; the number of
+independent observations drops from 12 to 6.
 
 ```{r batch-model}
 cao$setModel(~ condition + (1 | batch), test = "condition")
-cao$estimateExpressionShifts(name = "shifts.batch")
 cao$estimateComposition(name = "coda.batch")
+cao$estimateExpressionShifts(name = "shifts.batch")
+cao$estimateDensityMap(name = "density.batch")
+cao$estimateShiftMap(name = "shift.map.batch")
 ```
 
-The expression shifts with the samples as units (top) and the batches as units (bottom):
+Composition and expression shifts without (left) and with (right) control for the batch:
 
-```{r batch-compare, fig.width = 9, fig.height = 7}
-cowplot::plot_grid(cao$plotExpressionShifts(), cao$plotExpressionShifts(name = "shifts.batch"), ncol = 1)
+```{r batch-compare-composition, fig.width = 13, fig.height = 4.5}
+cowplot::plot_grid(cao$plotComposition(title = "~ condition"),
+                   cao$plotComposition(name = "coda.batch", title = "~ condition + (1 | batch)"), ncol = 2)
 ```
 
-```{r batch-compare-composition, fig.width = 11, fig.height = 4.5}
-cowplot::plot_grid(cao$plotComposition(center = "none") + ggplot2::ggtitle("samples as units"),
-                   cao$plotComposition(name = "coda.batch", center = "none") + ggplot2::ggtitle("batches as units"), ncol = 2)
+```{r batch-compare-shifts, fig.width = 16, fig.height = 3.8}
+cowplot::plot_grid(cao$plotExpressionShifts(title = "~ condition"),
+                   cao$plotExpressionShifts(name = "shifts.batch", title = "~ condition + (1 | batch)"), ncol = 2)
 ```
 
-Six batches, three of each condition, give 20 arrangements; with the mirror-image ties the smallest attainable p-value is 0.1.
-The four glial types reach it, but after the adjustment across cell types nothing is significant (expression shifts: adjusted p
-0.15 or more, against 0.0065-0.018 with the samples as units; composition: 0.3 or more, against 0.026).
+The cluster-free maps (adjusted z-scores) without (left) and with (right) control for the batch:
 
-Is the batch a unit? The residual map tests whether the batch explains the sample distances left after the condition is
-removed:
+```{r batch-compare-maps, fig.width = 11, fig.height = 9}
+cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "density: ~ condition")),
+                   cao$plotDensityMap(name = "density.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density: ~ condition + (1 | batch)")),
+                   cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "expression shift: ~ condition")),
+                   cao$plotShiftMap(name = "shift.map.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift: ~ condition + (1 | batch)")),
+                   ncol = 2)
+```
+
+With six batches, three per condition, there are only 20 permutations, and each gives the same statistic as its mirror image
+(the two labels swapped), so no p-value can fall below 0.1.
+The loadings and shifts are unchanged, but after correction across cell types none remains significant, and the maps detect no significant region: with batch-level replication, this design has too little power to detect the changes.
+
+Is controlling for the batch warranted? The residual sample map shows whether the batch explains the variation between samples not accounted for by the condition:
 
 ```{r batch-residuals, fig.width = 11, fig.height = 4.5}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "batch", shape.by = "condition"),
                    cao$plotSampleDistances(values = "residual", color.by = "median.pct.mt", shape.by = "condition"), ncol = 2)
 ```
 
-It does: the batch explains 32 % of the residual variation (p 0.003), and the two samples of `AD1_AD2` and of `AD3_AD4` lie on top
-of each other. The two patients of a batch are more alike than two patients of the same condition from different batches, so
-the 12 samples are not 12 independent observations; the mitochondrial fraction, which differs between the batches, explains 14 %
-(p 0.008). The data cannot separate AD from batch-to-batch variation as firmly as the per-sample test suggests, and the batch-level
-test has too few arrangements to be significant. The rest of the notebook keeps the per-sample model; its p-values should be read
-with this in mind.
+It is: the batch explains 32 % of the residual variation (p 0.003), and the two samples of `AD1_AD2` and of `AD3_AD4` overlap.
+Patients processed in the same batch are more similar than patients of the same condition processed in different batches, so
+the 12 samples are not 12 independent observations. The p-values of the model without batch control are therefore
+optimistic, while the batch-controlled test is underpowered. We continue with the model without batch control and interpret its
+p-values with this caveat.
 
 ```{r batch-restore}
 cao$setModel(~ condition, test = "condition", verbose = FALSE)
@@ -401,70 +407,65 @@ How much each sample moves each shift when it is left out (in jackknife standard
 cao$plotSampleInfluence()
 ```
 
-Leaving out `AD3` or `AD4` increases the shift in every cell type (they pull the AD mean toward the controls), as does leaving out
-`Ct2`; the largest single change is `Ct6` in the microglia. All changes stay below one jackknife standard error, so no single
-sample drives the result.
+Leaving out `AD3` or `AD4` increases the shift in every cell type: they pull the AD mean toward the controls. All changes stay
+below one standard error, so no single sample drives the result.
 
-The fit diagnostics: each sample's residual in each cell type and its influence on the estimate, for the shifts and the
-composition:
+The fit diagnostics show, for each sample and cell type, how far the sample lies from its fitted position (left) and how much
+it moves the estimate (right). Things to look for: a row that stands out in every cell type (a sample unlike the rest of its
+group), rows that move together (samples that share something the model does not include), and one condition systematically
+further from its fit (a condition that is more heterogeneous).
 
 ```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 5.5}
 cao$plotFitDiagnostics("expression.shifts", color.by = "batch")
 ```
 
+Here the two samples of each batch move together: `AD3` and `AD4` lie furthest from the AD fit in the oligodendrocytes and have
+the largest positive influence, `AD1` and `AD2` the largest negative one. The AD samples are on the whole further from their fit
+than the controls, the heterogeneity seen in the dispersion test.
+
 ```{r fit-diagnostics-composition, fig.width = 12, fig.height = 5.5}
 cao$plotFitDiagnostics("composition", color.by = "batch")
 ```
 
+In the composition, the residuals again come in batch pairs (`AD3`/`AD4`, `AD5`/`AD6`), and `AD5` alone carries the
+oligodendrocyte loading.
+
 ### Other models
 
-The shifts refitted with the technical summaries added one at a time and together:
+We refit the shifts with the technical summaries added one at a time and together:
 
 ```{r sensitivity}
-cao$checkSensitivity(covariate.sets = list(current = ~ condition, "plus median.pct.mt" = ~ condition + median.pct.mt,
-                                           "plus median.umi" = ~ condition + median.umi, "plus median.genes" = ~ condition + median.genes,
-                                           "all three" = ~ condition + median.pct.mt + median.umi + median.genes))
+sens <- cao$checkSensitivity(covariate.sets = list(current = ~ condition, "plus median.pct.mt" = ~ condition + median.pct.mt,
+                                                   "plus median.umi" = ~ condition + median.umi, "plus median.genes" = ~ condition + median.genes,
+                                                   "all three" = ~ condition + median.pct.mt + median.umi + median.genes))
 ```
 
 ```{r plot-sensitivity, fig.width = 10, fig.height = 6}
 cao$plotSensitivity()
 ```
 
-The astrocytes, oligodendrocytes, OPCs and microglia are significant in all five models. Adding the mitochondrial fraction, or all
-three summaries, makes the normalized shifts larger (astrocytes from 0.71 to about 1.0 and 1.3, oligodendrocytes from 0.66 to
-about 1.1 and 1.2): removing the technical structure shrinks the within-arm spread that normalizes them. The small neuron shift,
-within the noise band, loses significance when the mitochondrial fraction is added. The location shift of the glia is therefore
-not a simple quality artifact, even though the screen could not attribute it uniquely to the condition.
+The four glial types are significant in all five models, and adding the mitochondrial fraction makes their shifts larger, not
+smaller: removing the technical structure shrinks the within-condition spread that normalizes them. The small neuron shift loses
+significance. The glial shifts are therefore not a simple quality artifact.
 
 The same check for the composition:
 
 ```{r sensitivity-composition}
-cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ condition, "plus median.pct.mt" = ~ condition + median.pct.mt,
-                                                                     "plus median.umi" = ~ condition + median.umi))
+csens <- cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ condition, "plus median.pct.mt" = ~ condition + median.pct.mt,
+                                                                              "plus median.umi" = ~ condition + median.umi))
 ```
 
 ```{r plot-sensitivity-composition, fig.width = 10, fig.height = 6}
 cao$plotSensitivity(analysis = "composition")
 ```
 
-The OPC and oligodendrocyte loadings keep their size and significance under both adjustments. The oligodendrocyte loading is
-flagged as driven by one sample (`AD5`, whose leave-one-out refit stands out), but it stays large and positive.
+The OPC and oligodendrocyte loadings keep their size and significance under both adjustments; the oligodendrocyte loading is
+flagged as driven by one sample (`AD5`, as in the diagnostics), but stays large and positive.
 
 ## Summary
 
-- AD against control shifts the expression of the glia most: astrocytes, oligodendrocytes and OPCs, then the microglia; the
-  neuron shift is marginal. The composition moves toward oligodendrocytes and away from OPCs (and, not significantly, from
-  astrocytes); the density map finds the same changes without the annotation.
-- The AD oligodendrocytes are more heterogeneous than the control ones, and the heterogeneity is the batch structure (`AD3_AD4`
-  against the other two AD batches).
-- A heat-shock and chaperone program rises in AD nuclei of every type, in the gene programs of the shift map and in the
-  protein-folding terms of the enrichment; the astrocytes add a reactive and immune signature (`GFAP`).
-- The batch is nested in the condition and the technical summaries are batch-level quantities tied to the condition. Adjusting
-  for the summaries does not remove the glial shifts, but with the batch as the unit nothing is significant: a batch effect
-  confounded with the disease cannot be excluded from these data.
-
-## Session info
-
-```{r session-info}
-sessionInfo()
-```
+- AD shifts the expression of the glia most: astrocytes, oligodendrocytes and OPCs, then the microglia. The composition moves
+  toward oligodendrocytes and away from OPCs; the density map finds the same without the annotation.
+- The gene programs follow one or two glial types each, often in opposite directions (OPCs against astrocytes); the AD astrocytes
+  express less of their glutamate transporter (`SLC1A2`) and add a reactive and immune signature.
+- The batch is nested in the condition. Adjusting for the technical summaries does not remove the glial shifts, but with control for the batch nothing is significant: a batch effect confounded with the disease cannot be excluded from these data.

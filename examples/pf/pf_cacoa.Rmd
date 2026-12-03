@@ -17,16 +17,16 @@ gsea.available <- file.exists(params$inputs) &&
 ```
 
 Habermann et al. (2020, Science Advances) profiled lungs of pulmonary fibrosis patients and of organ donors by scRNA-seq. As
-in the Cacoa preprint, the idiopathic pulmonary fibrosis (IPF) lungs and the controls are kept: 22 samples (12 IPF, 10 control)
+in the Cacoa preprint, we keep the idiopathic pulmonary fibrosis (IPF) lungs and the controls: 22 samples (12 IPF, 10 control)
 and about 89,000 cells in 31 populations of the paper's annotation. The lungs were processed at two sites.
 
 What this notebook shows beyond the quick start:
 
-- a covariate that **cannot** be adjusted for: the age is almost aliased with the diagnosis (the controls are young donors, the
-  IPF lungs come from transplant patients), and the model report says what an adjustment would rest on;
-- a covariate that is strong in the data but harmless: the processing site, balanced between the arms;
-- the dependence of the **cluster-free maps on the cell graph**: on the alignment graph of the preprint the density map misses
-  populations that some lungs lack, on a Harmony graph of the same cells it finds them;
+- a covariate that **cannot** be adjusted for: age is almost aliased with the diagnosis (the controls are young donors, the IPF
+  lungs come from transplant patients);
+- a covariate that is strong in the data but balanced between the arms: the processing site, with the results without and with adjustment for it side by side;
+- the dependence of the **cluster-free maps on the cell graph**: the density map on the alignment graph of the preprint and on
+  a Harmony graph of the same cells;
 - differential expression and its functional interpretation, next to the expression shifts.
 
 ```{r libs}
@@ -36,19 +36,16 @@ library(cacoa)
 ## Initialization
 
 `prepare_pf_inputs.R` (next to this notebook) builds the input from the preprint's Conos object: the raw counts, the cell
-annotation, the cell graph and UMAP of the Conos alignment, a Harmony graph and UMAP of the same cells as an alternative, and
-the sample table (the study's per-library metadata aggregated to the lungs, with the number of cells, the median UMI count and
-the median mitochondrial fraction per lung).
+annotation, the Conos graph and UMAP, a Harmony graph and UMAP of the same cells, and the sample table (the study's metadata per
+lung, with the number of cells, median UMI count and median mitochondrial fraction).
 
 ```{r load}
 d <- readRDS(params$inputs)
-str(d[c("counts", "sample.per.cell", "cell.groups", "embedding", "graph")], max.level = 1)
 d$sample.meta
 ```
 
 `Sample_Source` is the processing site refined by the diagnosis (within TGen the controls come from an organ-donor network,
-the IPF lungs from a transplant institute). The 3' chemistry was used for one sample only, and the flowcell has too many levels
-for 22 samples.
+the IPF lungs from a transplant institute).
 
 ```{r construct}
 cao <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
@@ -57,18 +54,17 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
 ```{r embedding, fig.width = 11, fig.height = 5}
-cao$plotEmbedding(color.by = c("cell.groups", "Diagnosis"), size = 0.1, alpha = 0.1, font.size = c(2, 3))
+cao$plotEmbedding(color.by = c("cell.groups", "Diagnosis"), size = 0.1, alpha = 0.1)
 ```
 
-Macrophages and ciliated cells are the largest populations. IPF cells dominate the ciliated and secretory epithelium
-(`SCGB3A2+`, `MUC5B+`, `Basal`, `KRT5-/KRT17+`), control cells the AT2 cells and part of the macrophages; the lymphocytes mix.
+IPF cells dominate the ciliated and secretory epithelium (`SCGB3A2+`, `MUC5B+`, `Basal`, `KRT5-/KRT17+`), control cells the AT2
+cells and part of the macrophages.
 
 ## The model
 
 ### The design
 
-The design check works on the sample table alone: the associations between the covariates, the balance of each covariate over
-the two arms, and the problems a model that adjusts for them would have.
+The design check uses the sample table alone: the associations between the covariates and their balance between the arms.
 
 ```{r check-design}
 print(cao$checkDesign(test = "Diagnosis"))
@@ -82,16 +78,15 @@ cao$plotDesign("associations")
 cao$plotDesign("balance")
 ```
 
-Age is the problem: the controls are 17-54 years old, the IPF patients 54-74, an association of 0.89 with the diagnosis.
-`Sample_Source` is flagged for the same reason (it is the diagnosis within TGen). The processing site, the chemistry and the sex
-are balanced between the arms; smoking and the mitochondrial fraction differ moderately.
+Age is the problem: the controls are 17-54 years old, the IPF patients 54-74 (association 0.89). `Sample_Source` is flagged for
+the same reason. The processing site, the chemistry and the sex are balanced between the arms.
 
 ### What the covariates explain
 
-The covariate screen tests each covariate against the sample-to-sample expression distances of every cell type, alone
-(marginal) and adjusted for the other screened covariates (partial).
+Here we test each covariate against the sample-to-sample expression distances of every cell type, alone (marginal) and adjusted
+for the others (partial):
 
-```{r screen, message = TRUE}
+```{r screen}
 cao$screenCovariates(covariates = c("Diagnosis", "Processing_site", "Age", "Gender", "Tobacco", "seq.saturation", "n.cells",
                                     "median.umi", "percent.mt"))
 ```
@@ -105,18 +100,16 @@ cao$plotCovariateSummary(mode = "marginal")
 ```
 
 The processing site is the strongest covariate, followed by the mitochondrial fraction (tied to the site), the diagnosis and
-the age. The diagnosis and the age have the same profile across cell types, which is the aliasing of the design check: adjusted
-for each other, both shrink.
+age. Diagnosis and age have the same profile across cell types: adjusted for each other, both shrink.
 
-The variance partition splits the between-sample variation of each cell type into the part only the diagnosis explains, the
-part only the site or the age explains, and the shared part:
+The variance partition splits the between-sample variation of each cell type into the parts only the diagnosis, the site or
+age explain, and the shared part:
 
 ```{r plot-varpart, fig.width = 10, fig.height = 4.5}
 cao$plotVariancePartition(c("Diagnosis", "Processing_site", "Age"))
 ```
 
-The sample maps show the same structure without a model: the samples in two dimensions (MDS of their distances) for one cell
-type, for all cell types together, and for the composition.
+The sample maps (MDS of the sample distances) for one cell type, all cell types together, and the composition:
 
 ```{r plot-sample-maps, fig.width = 15, fig.height = 4}
 cowplot::plot_grid(
@@ -126,14 +119,13 @@ cowplot::plot_grid(
   ncol = 3)
 ```
 
-Colored by the age, the samples over all cell types order along the same axis as the diagnosis: the aliasing again.
+Colored by age, the samples order along the same axis as the diagnosis:
 
 ```{r plot-sample-map-age, fig.width = 5.5, fig.height = 4}
 cao$plotSampleDistances(color.by = "Age", shape.by = "Diagnosis")
 ```
 
-Metadata separation asks the same question of every column of the sample table at once, on the distances combined over all
-cell types (the covariate screen's "all cell types" row, each column alone):
+Metadata separation tests every column of the sample table at once, on the distances combined over all cell types:
 
 ```{r metadata-separation, fig.width = 7, fig.height = 4}
 cao$estimateMetadataSeparation(show.warning = FALSE)
@@ -142,48 +134,58 @@ cao$plotMetadataSeparation()
 
 ### Setting the model
 
-The model contains the diagnosis only; the reference level is `Control`.
+The model tests the diagnosis (reference `Control`). Below, each main result is shown next to the same analysis adjusted for
+the processing site, the strongest covariate in the data.
 
 ```{r set-model}
 cao$setModel(~ Diagnosis, test = "Diagnosis")
 cao$model
 ```
 
-Could the age be adjusted for? The model report of the age-adjusted model says what that adjustment would rest on:
+Age cannot be added. The report of the age-adjusted model:
 
 ```{r model-age}
 print(cao$checkDesign(formula = ~ Diagnosis + Age, test = "Diagnosis"))
 ```
 
-Only a fifth of the variance of the diagnosis is independent of the age, and 11 of the 12 IPF samples are older than every
-control: adjusted for age, the IPF effect would be estimated from a straight-line age trend continued beyond the controls' ages.
-The notebook keeps the diagnosis-only model; the age-adjusted fit appears in the robustness section as a check, not as the
-result.
+Only a fifth of the variance of the diagnosis is independent of age, and 11 of the 12 IPF lungs are older than every control:
+adjusted for age, the IPF effect would rest on a straight-line age trend extrapolated beyond the controls' ages.
 
 ## Composition
 
 ### Cluster-based
 
-The loadings of the cell-type proportions, relative to a reference set of cell types that do not change among themselves:
+Here we estimate the change of each cell type's proportion, relative to a reference set of cell types that do not change among
+themselves, without and with adjustment for the processing site:
 
-```{r composition, fig.width = 8, fig.height = 11}
+```{r composition}
 cao$estimateComposition()
-cao$plotComposition()
+cao$estimateComposition(formula = ~ Diagnosis + Processing_site, name = "coda.site")
 ```
 
-Five epithelial populations change (filled points, adjusted p < 0.05): the basal cells, the `SCGB3A2+` secretory cells and the
-aberrant basaloid `KRT5-/KRT17+` cells expand in IPF, the AT1 and transitional AT2 cells contract. This is the picture of the
-paper: the alveolar epithelium is lost and airway-type epithelium takes its place. Two alternative views of the same fit:
+```{r plot-composition, fig.width = 15, fig.height = 11}
+cowplot::plot_grid(cao$plotComposition(title = "~ Diagnosis"),
+                   cao$plotComposition(name = "coda.site", title = "~ Diagnosis + Processing_site"), ncol = 2)
+```
 
-- `center = "none"` draws the loadings relative to the geometric mean of all cell types instead of the reference set;
-- the contrast tree explains the change with as few balances as possible: each node compares the geometric-mean proportions of
-  its two sides between the conditions.
+Five epithelial populations change (filled points): the basal, `SCGB3A2+` and aberrant basaloid `KRT5-/KRT17+` cells expand in
+IPF, the AT1 and transitional AT2 cells contract. The alveolar epithelium is lost and airway-type epithelium takes its place, as
+in the paper. Adjusting for the site changes neither the loadings nor which cell types are significant.
+
+The samples behind the loadings (open symbols: samples without cells of the type):
+
+```{r composition-samples, fig.width = 12, fig.height = 5.5}
+cao$plotCompositionSamples(n.top = 8, shape.by = "Gender")
+```
+
+AT1 cells are rare in every IPF lung; the basal and `KRT5-/KRT17+` cells are absent from most controls.
+
+The contrast tree explains the change with a few balances (each node compares the geometric-mean proportions of its two sides),
+and the predicted proportions do not depend on a reference:
 
 ```{r contrast-tree, fig.width = 13, fig.height = 6.5}
 cao$plotContrastTree()
 ```
-
-The predicted proportions at the two conditions do not depend on a reference:
 
 ```{r predicted-proportions, fig.width = 13, fig.height = 4.5}
 cao$plotCodaCellTypes(value = "predicted")
@@ -191,77 +193,79 @@ cao$plotCodaCellTypes(value = "predicted")
 
 ### Cluster-free
 
-The density map asks the composition question without the annotation: in diffusion neighborhoods of the cell graph, whether
-the cells of one condition are denser. The panels show the change of the density (log2 fold change), its z-score against the
-null pooled over the cells, and the adjusted z-score; the outlines mark the regions where most cells are significant.
+The density map asks the same question without the annotation: in diffusion neighborhoods of the cell graph, whether cells of
+one condition are denser. Panels: the log2 fold change of the density, its z-score against the pooled null, and the adjusted
+z-score (outlined: regions where most cells are significant).
 
-```{r density, fig.width = 15, fig.height = 5, message = TRUE}
+```{r density, fig.width = 13, fig.height = 4.6}
 cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-On this graph, the alignment of the preprint, no region passes the threshold, although the composition analysis calls the basal,
-`SCGB3A2+`, `KRT5-/KRT17+` and AT1 changes clearly. The map points the right way (the basal cells are the strongest region), but
-the per-cell effects are far smaller than the compositional fold changes.
+On the preprint's alignment graph no region passes, although the composition test detects the basal, `SCGB3A2+`, `KRT5-/KRT17+` and AT1 changes clearly.
 
 #### The map depends on the graph
 
-The reason is the graph, not the test. The Conos alignment links the cells of every lung to the cells of the other lungs, and a
-population that a lung lacks is linked to that lung through other cell types: the diffusion neighborhood of a basal cell keeps
-only two thirds of its weight on basal cells, that of an AT1 cell a fifth. A Harmony graph of the same cells (30 nearest
-neighbors on a Harmony-corrected PCA) has no such links. The same analysis on it:
+The Conos alignment links the cells of every lung to the cells of the other lungs, and a population that a lung lacks is linked
+to that lung through other cell types: the diffusion neighborhood of a basal cell keeps only two thirds of its weight on basal
+cells, that of an AT1 cell a fifth. A Harmony graph of the same cells has no such links. Here we run the density map on it, without and with adjustment for the processing site:
 
-```{r density-harmony, fig.width = 15, fig.height = 5}
+```{r density-harmony}
 cao.h <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
                    embedding = d$alternatives$harmony$embedding, graph = d$alternatives$harmony$graph, n.cores = params$n.cores, verbose = FALSE)
 cao.h$setOptions(n.permutations = params$n.permutations, seed = 1)
-cao.h$setModel(~ Diagnosis, test = "Diagnosis")
+cao.h$setModel(~ Diagnosis, test = "Diagnosis", verbose = FALSE)
 cao.h$estimateDensityMap()
-cao.h$plotDensityMap()
+cao.h$estimateDensityMap(formula = ~ Diagnosis + Processing_site, name = "density.site")
 ```
 
-On the Harmony graph the map calls the region of the basal, `KRT5-/KRT17+` and `SCGB3A2+` cells, in agreement with the
-composition. It also calls two small myeloid regions (part of the dendritic cells and a group of macrophages), which the
-composition, working on whole cell types, does not see. The lesson is general: a cluster-free map is only as good as the graph, and a graph that integrates samples aggressively can hide a
-population that only some samples have. The cohorts of the other notebooks, whose populations are present in every sample, are
-not affected.
+```{r plot-density-harmony, fig.width = 15, fig.height = 5}
+cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "Conos graph, ~ Diagnosis")),
+                   cao.h$plotDensityMap(panels = "z.adj", titles = c(z.adj = "Harmony graph, ~ Diagnosis")),
+                   cao.h$plotDensityMap(name = "density.site", panels = "z.adj", cell.groups = NULL,
+                                        titles = c(z.adj = "Harmony graph, ~ Diagnosis + Processing_site")), ncol = 3)
+```
+
+On the Harmony graph the map detects a significant region of the basal, `KRT5-/KRT17+` and `SCGB3A2+` cells, in agreement with the
+composition, and two small myeloid regions that the per-cell-type test does not resolve. The site adjustment leaves these regions significant. A cluster-free map is only as good as the graph: a graph that integrates samples aggressively can hide a population
+that only some samples have.
 
 ## Expression shifts
 
 ### Cluster-based
 
-For each cell type, the size of the shift comes from the distances between the samples' pseudobulk profiles (the normalized
-shift, with the noise band of the relabelings and a jackknife interval); its significance comes from gsd, which sums the per-gene
-changes against a sampling-noise model. The margin counts the genes changed at a gene-level FDR of 10 %.
+For each cell type, the size of the shift comes from the distances between the samples' pseudobulk profiles (normalized by the
+within-group spread, with the range expected under permutation of the diagnosis and a jackknife interval); its significance comes from gsd, which sums
+the per-gene changes against a sampling-noise model. Here we fit the model without and with adjustment for the processing site:
 
-```{r shifts, message = TRUE}
+```{r shifts}
 cao$estimateExpressionShifts()
+cao$estimateExpressionShifts(formula = ~ Diagnosis + Processing_site, name = "shifts.site")
 ```
 
-```{r plot-shifts, fig.width = 9, fig.height = 9}
-cao$plotExpressionShifts()
+```{r plot-shifts, fig.width = 18, fig.height = 9}
+cowplot::plot_grid(cao$plotExpressionShifts(title = "~ Diagnosis"),
+                   cao$plotExpressionShifts(name = "shifts.site", title = "~ Diagnosis + Processing_site"), ncol = 2)
 ```
 
-The genes behind the shifts: the top genes of the gene-level test in the cell types that shift most, dots for the genes changed at
-a gene-level FDR of 10 % (size |z|, color the log2 fold change):
+19 of the 30 tested cell types shift. The largest shifts are in the epithelium (proliferating epithelial cells, transitional
+AT2, differentiating ciliated and `MUC5B+` cells, AT2) and the endothelium; the lymphocytes do not shift. Three
+disease-associated populations (`KRT5-/KRT17+`, `PLIN2+` and `HAS1 High` fibroblasts) have at most one control sample and cannot
+be tested. The site-adjusted fit gives the same order and almost the same significant cell types.
+
+The genes behind the largest shifts (dots: changed at a gene-level FDR of 10 %; size |z|, color log2 fold change):
 
 ```{r shift-genes, fig.width = 7, fig.height = 8}
 cao$plotExpressionShiftGenes()
 ```
 
-19 of the 30 tested cell types shift significantly. The largest shifts are in the epithelium (proliferating epithelial cells,
-transitional AT2, differentiating ciliated and `MUC5B+` secretory cells, AT2) and the endothelium; the stromal and myeloid
-populations shift less, and the lymphocytes (T, NK, B and plasma cells) not at all. Three disease-associated populations
-(`KRT5-/KRT17+`, `PLIN2+ Fibroblasts`, `HAS1 High Fibroblasts`) have at most one control sample and cannot be tested.
-
-The dispersion change (`effect = "var"`: the log2 ratio of the within-condition spread, at equal cell numbers) asks whether one
-condition is more heterogeneous:
+The dispersion change (`effect = "var"`) asks whether one condition is more heterogeneous:
 
 ```{r plot-var, fig.width = 8, fig.height = 8}
 cao$plotExpressionShifts(effect = "var")
 ```
 
-One cell type in detail: the samples on the first two MDS axes of its distances, and each sample's distance to its condition's
+One cell type in detail: the samples on the first two MDS axes of its distances, and each sample's distance to its group's
 center.
 
 ```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
@@ -270,20 +274,29 @@ cao$plotShiftDetail("Transitional AT2")
 
 ### Cluster-free
 
-The expression-shift map tests every neighborhood with the same per-gene statistic: the shift magnitude, its z-score against the
-pooled null and the adjusted z-score.
+The expression-shift map tests every neighborhood with the same per-gene statistic. `keep.genes = TRUE` keeps the per-gene
+evidence for the gene programs below. Here we compute it without and with adjustment for the processing site:
 
-`keep.genes = TRUE` keeps the per-gene evidence of the map, for the gene programs below.
-
-```{r shift-map, fig.width = 15, fig.height = 5}
+```{r shift-map}
 cao$estimateShiftMap(keep.genes = TRUE)
-cao$plotShiftMap(font.size = c(2, 3))
+cao$estimateShiftMap(formula = ~ Diagnosis + Processing_site, name = "shift.map.site")
 ```
 
-The map agrees with the cluster-based result and extends it: the strongest regions are AT1, the `KRT5-/KRT17+` cells (which could
-not be tested per cell type), the basal, transitional AT2 and secretory cells, and the disease-associated fibroblast states, also
-untestable per cell type, are shifted too. Per cell type, both maps are summarized by an exact group-level permutation test of the
-type's mean statistic (the label gives the share of the type's cells called):
+```{r plot-shift-map, fig.width = 13, fig.height = 4.6}
+cao$plotShiftMap()
+```
+
+```{r plot-shift-map-site, fig.width = 11, fig.height = 5}
+cowplot::plot_grid(cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "~ Diagnosis")),
+                   cao$plotShiftMap(name = "shift.map.site", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "~ Diagnosis + Processing_site")),
+                   ncol = 2)
+```
+
+The map agrees with the cluster-based result and extends it: the strongest regions are AT1, the `KRT5-/KRT17+` cells (untestable
+per cell type), the basal, transitional AT2 and secretory cells, and the disease-associated fibroblast states. The site
+adjustment does not change the map.
+
+Per cell type, an exact group-level test of each map (the label gives the share of the type's cells that are significant):
 
 ```{r map-summary, fig.width = 11, fig.height = 4.5}
 cao$estimateMapSummary("cell.density")
@@ -291,17 +304,15 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-On this graph the density map calls no cell type, as above. The shift map calls 26 of the 31 cell types, most of them in nearly
-all of their cells; only the T, NK and B cells, the mast cells and the plasmacytoid dendritic cells are not called.
+On the Conos graph the density map finds no significant cell type; the shift map finds 26 of the 31.
 
 #### Gene programs
 
-Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
-changes over the cells. Each program has a score per cell (where it changes) and member genes; programs are found and described
-on the same data, so they are descriptive.
-
-The 1,000 genes changed in the most cells are clustered (`n.top.genes`). Genes changed in only a few cells add noise rather
-than structure to the clustering.
+Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
+cells and cluster their effects (log fold changes) by their correlation over the cells, each cell weighted by the precision of
+its estimate, into 10 programs. Clustering the effects rather than the z-scores keeps the statistical power, which is high for
+every gene in well-sampled regions, out of the similarity. The programs are numbered from the most localized (program 1) to the
+broadest; they are found and described on the same data, so they are descriptive.
 
 ```{r gene-programs}
 cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
@@ -311,32 +322,42 @@ cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 cao$plotGeneProgramScores()
 ```
 
-Many programs are broad: they change in most cell types at once, up (red) or down (blue) in IPF. Program 1, for example, is
-lower in IPF in almost every population except the ciliated cells. Its top genes (the z-scores of the map per gene, below)
-include `TXNIP`, `CDKN1B` and `PIK3IP1`, genes of quiescent, nutrient-starved cells. A change that spans all cell types can be
-biology of the diseased lung or a difference in how the explanted and the donor lungs were handled; the map alone cannot tell.
+Per program, its genes most correlated with the program's score:
+
+```{r gene-program-table}
+cao$getGenePrograms()
+```
+
+Most programs span several cell types and split along the compartments of the lung. Program 1 is higher in the IPF macrophages,
+ciliated and secretory cells and lower in the monocytes, the T cells and the AT2 cells; its genes include `FN1` and `S100A8`,
+raised in the macrophages (below). Programs 3 and 4 are higher in the IPF epithelium, program 3 lower in the immune and
+endothelial cells, program 4 lower in the macrophages. Program 8 rises in the epithelium and the macrophages and holds `MMP7`, a
+marker of IPF, with `SAA1` and the metallothionein `MT1X`. Programs 6 and 7 are lower in IPF, the first most in the T cells, the
+second in the monocytes and macrophages; program 9 is higher there (`C15orf48`, `G0S2`, `IFI6`). A change that spans all cell
+types can be biology of the diseased lung or a difference in how explanted and donor lungs were handled; the map alone cannot
+tell.
+
+The genes of program 1:
 
 ```{r gene-program-genes, fig.width = 12, fig.height = 11}
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
-To test programs, the split-sample test finds them on a random half of the samples and tests each one on the other half, by the
-shift map on its genes alone:
+To test the programs, the split-sample test finds them on a random half of the samples and tests each on the other half:
 
 ```{r gene-programs-split}
 split <- cao$testGeneProgramsSplit(n.programs = 8)
 split$summary
 ```
 
-All eight programs found on the discovery half have a group-level p-value of 0.036 or less on the test half (`group.p.min`, the
-smallest over the cell types). Five of them are also called cell by cell in part of the map (`called`, the share of the tested
-cells, up to 70 %); the other three hold only as a shift of whole cell types.
+All eight programs found on the discovery half have a group-level p-value of 0.005 or less on the test half (`group.p.min`); most
+are also called cell by cell in a large part of the map (`called`, 27-91 % of the tested cells).
 
 ## Differential expression and its function
 
-Differential expression asks which genes change, so that the change can be interpreted; it is not a measure of how much a cell
-type changed. Its counts follow the statistical power (the number of samples and cells), which is why the shift plot above shows
-them only as a margin. Pseudobulk limma-voom on the same model; positive fold changes are higher in IPF:
+Differential expression asks which genes change, so that the change can be interpreted; its counts follow the statistical power,
+so they do not measure how much a cell type changed. Here we run pseudobulk limma-voom on the same model (positive fold changes:
+higher in IPF):
 
 ```{r de}
 cao$estimateDEPerCellType(test = "limma-voom")
@@ -351,9 +372,8 @@ cao$plotDECounts()
 cao$plotVolcano(cell.types = "Transitional AT2")
 ```
 
-Gene-set enrichment (GSEA over the GO biological processes) ranks the genes of each cell type by their signed DE z-score. The
-collapsed heatmaps group the enriched terms into clusters named by their most frequent words, one column per cell type,
-separately for the terms up and down in IPF:
+Gene-set enrichment: GSEA over the GO biological processes on the genes ranked by their signed DE z-score. The collapsed plots
+group the terms into clusters named by their most frequent words, one column per cell type, for the terms up and down in IPF:
 
 ```{r gsea, eval = gsea.available}
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
@@ -369,10 +389,10 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.me
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-Up in IPF are adhesion, junction, actin and migration terms, strongest in the transitional AT2, AT2 and ciliated cells, and
-leukocyte activation terms in the lymphocytes and myeloid cells. Down in IPF are translation, ribosome and mitochondrial
-respiration terms across the epithelium and the fibroblasts. The top terms of the transitional AT2 cells are extracellular-matrix,
-adhesion and migration terms, the program of the aberrant alveolar repair described in the paper:
+Up in IPF: adhesion, junction, actin and migration terms in the transitional AT2, AT2 and ciliated cells, and leukocyte
+activation in the lymphocytes and myeloid cells. Down: translation, ribosome and respiration terms across the epithelium and the
+fibroblasts. The top terms of the transitional AT2 cells are the extracellular-matrix, adhesion and migration program of the
+aberrant alveolar repair described in the paper:
 
 ```{r plot-gsea-tat2, eval = gsea.available, fig.width = 9, fig.height = 7.5}
 cao$plotEnrichment(cell.type = "Transitional AT2", name = "GSEA", genes = "up", n = 15)
@@ -382,13 +402,26 @@ cao$plotEnrichment(cell.type = "Transitional AT2", name = "GSEA", genes = "up", 
 
 ### Single samples
 
-How much each sample moves each shift when it is left out (in jackknife standard errors):
+The fit diagnostics show, for each sample and cell type, how far the sample lies from the model's fit (left) and how much
+leaving it out moves the estimate (right). Patterns to look for: a row with many dark tiles (one sample driving several results),
+a column (a cell type the model fits poorly), or rows of one color that lean the same way (a covariate missing from the model).
 
-```{r plot-influence, fig.width = 10, fig.height = 5.5}
-cao$plotSampleInfluence()
+```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
+cao$plotFitDiagnostics("expression.shifts", color.by = "Processing_site")
 ```
 
-The sample distances left after the diagnosis is removed, colored by the covariates the model leaves out:
+For the shifts, the TGen samples lie somewhat further from the fit than the Vanderbilt samples (warmer left rows): the site adds
+spread within the arms, which the balanced design absorbs. One TGen lung, THD0005, moves several shifts at once (mast, plasma and
+proliferating T cells) by about one standard error; none of the significant results rests on it alone.
+
+```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
+cao$plotFitDiagnostics("composition", color.by = "Processing_site")
+```
+
+For the composition, the residuals are scattered without a site pattern; two single tiles (the `KRT5-/KRT17+` and
+`PLIN2+` fibroblast counts of TILD001) are large, but no sample moves a loading by more than a standard error.
+
+The sample distances left after the diagnosis is removed, colored by covariates not included in the model:
 
 ```{r residual-maps, fig.width = 15, fig.height = 4.5}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Processing_site", shape.by = "Diagnosis"),
@@ -396,26 +429,14 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Proc
                    cao$plotSampleDistances(values = "residual", color.by = "Age", shape.by = "Diagnosis"), ncol = 3)
 ```
 
-The processing site still structures the residual distances (adjusted R² 0.10, p 0.001): it is balanced between the arms, so it
-widens the within-arm spread without biasing the comparison. Smoking and the age do not (R² below zero): whatever the age
-contributes goes with the diagnosis.
-
-The fit diagnostics: each sample's residual in each cell type (how far it lies from its fitted position) and its influence
-(how much leaving it out moves the estimate), for the shifts and for the composition:
-
-```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
-cao$plotFitDiagnostics("expression.shifts", color.by = "Processing_site")
-```
-
-```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
-cao$plotFitDiagnostics("composition", color.by = "Processing_site")
-```
+The site still structures the residual distances (adjusted R² 0.10): balanced between the arms, it widens the spread without
+biasing the comparison. Smoking and age do not.
 
 ### Other models
 
-The shifts refitted under alternative adjustment sets: the site, the age, the mitochondrial fraction, and site and age together.
+Here we refit the shifts under alternative adjustment sets (site, age, mitochondrial fraction, site and age):
 
-```{r sensitivity, message = TRUE}
+```{r sensitivity}
 cao$checkSensitivity(covariate.sets = list(current = ~ Diagnosis, "plus Processing_site" = ~ Diagnosis + Processing_site,
                                            "plus Age" = ~ Diagnosis + Age, "plus percent.mt" = ~ Diagnosis + percent.mt,
                                            "plus site and Age" = ~ Diagnosis + Processing_site + Age))
@@ -425,13 +446,13 @@ cao$checkSensitivity(covariate.sets = list(current = ~ Diagnosis, "plus Processi
 cao$plotSensitivity()
 ```
 
-Adjusting for the site keeps the picture; adjusting for the age leaves almost nothing significant and makes the estimates
-erratic. That is not evidence that the IPF effect is an age effect: with an association of 0.89, "IPF at equal age" is estimated
-from almost no information, and the age-adjusted models say only that the two cannot be separated in this design.
+Adjusting for the site keeps the picture; adjusting for age leaves almost nothing significant and makes the estimates erratic.
+This is not evidence that the IPF effect is an age effect: with an association of 0.89, "IPF at equal age" is estimated from
+almost no information.
 
 The same check for the composition:
 
-```{r sensitivity-composition, message = TRUE}
+```{r sensitivity-composition}
 cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ Diagnosis, "plus Processing_site" = ~ Diagnosis + Processing_site,
                                                                      "plus Age" = ~ Diagnosis + Age, "plus percent.mt" = ~ Diagnosis + percent.mt))
 ```
@@ -440,25 +461,15 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
 cao$plotSensitivity(analysis = "composition")
 ```
 
-The AT1, basal and `SCGB3A2+` loadings are stable: significant with the site and with the mitochondrial fraction in the model,
-and not with the age, for the same reason as above.
+The AT1, basal and `SCGB3A2+` loadings stay significant with the site and the mitochondrial fraction in the model, and not with
+age, for the same reason.
 
 ## Summary
 
-- IPF lung differs from control lung in expression in most epithelial populations and the endothelium, less in the stromal and
-  myeloid populations, not in the lymphocytes (19 of 30 cell types shift).
-- The composition shows the expansion of the basal, secretory and aberrant basaloid epithelium and the loss of AT1 and
-  transitional AT2 cells, as in the paper. The cluster-free expression map adds the aberrant basaloid epithelium, which cannot be tested per cell type.
-- The density map depends on the graph: on the preprint's alignment it calls nothing, on a Harmony graph it calls the
-  populations the composition finds.
-- The processing site is the strongest covariate in the data but balanced between the arms, and adjusting for it changes little.
-- The gene programs of the shift map are broad and replicate across halves of the samples; enrichment points to adhesion and
-  migration up, translation and respiration down in IPF.
-- The age is aliased with the diagnosis: it cannot be adjusted for, and the age-adjusted models say so rather than contradicting
-  the main result.
-
-## Session info
-
-```{r session-info}
-sessionInfo()
-```
+- IPF lung differs from control lung in expression in most epithelial populations and the endothelium, not in the lymphocytes
+  (19 of 30 cell types shift).
+- The composition shows the expansion of basal, secretory and aberrant basaloid epithelium and the loss of AT1 and transitional
+  AT2 cells; the cluster-free expression map adds the aberrant basaloid cells, untestable per cell type.
+- The processing site is the strongest covariate but balanced between the arms: the results with and without adjustment for it agree.
+- The density map depends on the graph: on the preprint's alignment it detects nothing, on a Harmony graph it finds the populations detected by the composition test.
+- Age is aliased with the diagnosis and cannot be adjusted for.

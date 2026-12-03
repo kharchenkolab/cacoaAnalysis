@@ -14,14 +14,14 @@ Multiple sclerosis: lesion against control cortex (Schirmer et al. 2019)
   - [Cluster-free](#cluster-free-1)
 - [Differential expression and its
   function](#differential-expression-and-its-function)
-- [The batches](#the-batches)
+- [Controlling for the sequencing
+  batch](#controlling-for-the-sequencing-batch)
   - [Without sample 4_D9](#without-sample-4_d9)
   - [Lesion stage](#lesion-stage)
 - [Robustness](#robustness)
   - [Single samples](#single-samples)
   - [Other models](#other-models)
 - [Summary](#summary)
-- [Session info](#session-info)
 
 Schirmer et al. (2019, Nature) profiled nuclei (snRNA-seq) from cortical
 lesions of multiple sclerosis (MS) patients and from control cortex. As
@@ -35,8 +35,9 @@ What this notebook shows beyond the quick start:
 
 - **batches nested in the diagnosis**: the capture and sequencing
   batches are the strongest structure in the data, and most of them hold
-  one diagnosis only; the notebook compares the diagnosis within batches
-  and with a random intercept per batch, and shows that the batch
+  one diagnosis only; we compare the test without batch control with two
+  ways of controlling for the sequencing batch (permutation within
+  batches, and a random intercept per batch), and show that the batch
   structure inflates one result and hides another;
 - a covariate that refines the tested one (`stage`) and cannot be
   adjusted for, but can be tested as two contrasts;
@@ -53,10 +54,8 @@ library(cacoa)
 
 `prepare_ms_inputs.R` (next to this notebook) builds the input from the
 preprint’s Conos object: the raw counts, the merged annotation, the cell
-graph and UMAP of the Conos alignment, a Harmony graph and UMAP of the
-same cells (not used here), and the sample table (the study’s
-sample-level fields with the number of nuclei and the median UMI count
-per sample).
+graph and UMAP, and the sample table (the study’s sample-level fields,
+with the number of nuclei and the median UMI count per sample).
 
 ``` r
 d <- readRDS(params$inputs)
@@ -134,23 +133,21 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
 ``` r
-cao$plotEmbedding(color.by = c("cell.groups", "diagnosis"), size = 0.2, alpha = 0.2, font.size = c(2, 3))
+cao$plotEmbedding(color.by = c("cell.groups", "diagnosis"), size = 0.2, alpha = 0.2)
 ```
 
 ![](ms_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
 
-Oligodendrocytes (OL) and the upper-layer excitatory neurons (EN-L2-3)
-are the largest populations. MS and control nuclei mix within most cell
-types but occupy different parts of the OL and EN-L2-3 clouds, which is
-why the study split them by condition.
+MS and control nuclei mix within most cell types but occupy different
+parts of the oligodendrocytes (OL) and the upper-layer excitatory
+neurons (EN-L2-3), which is why the study split these two by condition.
 
 ## The model
 
 ### The design
 
-The design check works on the sample table alone: the associations
-between the covariates, the balance of each covariate over the two arms,
-and the problems a model that adjusts for them would have.
+We first check, on the sample table alone, how the covariates relate to
+the diagnosis and to each other:
 
 ``` r
 print(cao$checkDesign(test = "diagnosis"))
@@ -232,21 +229,11 @@ prefrontal cortex; sex, RNA integrity (RIN) and post-mortem interval
 ### What the covariates explain
 
 The covariate screen tests each covariate against the sample-to-sample
-expression distances of every cell type, alone (marginal) and adjusted
-for the other screened covariates (partial).
+expression distances of every cell type:
 
 ``` r
-print(cao$screenCovariates(covariates = c("diagnosis", "Capbatch", "Seqbatch", "region", "age", "sex", "RIN", "PMI", "n.cells", "median.umi")))
+screen <- cao$screenCovariates(covariates = c("diagnosis", "Capbatch", "Seqbatch", "region", "age", "sex", "RIN", "PMI", "n.cells", "median.umi"))
 ```
-
-    Covariate screen: 10 covariates x 15 cell types, marginal + partial mode, permutation p-values (999 permutations)
-      not screened (fewer than 6 samples): Phagocytes, Stromal cells
-      partial mode fell back to marginal in 15 of 15 cell types (too few residual degrees of freedom for the full covariate set)
-    Associated with expression in >= 3 cell types (partial, FDR 5%): Seqbatch (13 types, global p 0.001), Capbatch (11 types, global p 0.001), region (3 types, global p 0.056)
-    Strongly tied to 'diagnosis' (possible over-adjustment): Seqbatch (0.57), median.umi (0.63)
-    all cell types (marginal, partial fell back, FDR 5%): Capbatch (adj. R2 0.18), Seqbatch (adj. R2 0.17)
-    composition (marginal, partial fell back, FDR 5%): Capbatch (adj. R2 0.43), Seqbatch (adj. R2 0.42), median.umi (adj. R2 0.17), diagnosis (adj. R2 0.15), region (adj. R2 0.14), n.cells (adj. R2 0.08)
-    Suggested model: ~diagnosis + Capbatch + region   (not applied; see cao$setModel())
 
 ``` r
 cao$plotCovariateScreen()
@@ -266,13 +253,12 @@ and explain about 15 % of the between-sample variation in the median
 cell type. The diagnosis passes in the oligodendrocytes and in the
 composition column only (global p 0.049), the region in three cell types
 and the composition; age, sex, RIN and PMI in none. With 21 samples and
-ten covariates, several of them with many levels, the partial mode has
-too few residual degrees of freedom and falls back to the marginal test
-everywhere (the subtitle says so).
+ten covariates the adjusted (partial) test has too few degrees of
+freedom, so only the marginal one is shown.
 
-The variance partition splits the between-sample variation of each cell
-type into the part only the diagnosis, only the capture batch or only
-the age explains, and the shared part:
+The variance partition: the share of each cell type’s between-sample
+variation explained only by the diagnosis, only by the capture batch,
+only by age, and jointly:
 
 ``` r
 cao$plotVariancePartition(c("diagnosis", "Capbatch", "age"))
@@ -285,9 +271,8 @@ The capture batch alone explains 5-23 % of each cell type’s variation
 nothing; the shared part, which neither can claim, is as large as the
 diagnosis’ own.
 
-The sample maps show the same structure without a model: the samples in
-two dimensions (MDS of their distances) for one cell type, for all cell
-types together, and for the composition.
+The sample maps place the samples by their expression distances (one
+cell type, then all together) and by their composition:
 
 ``` r
 cowplot::plot_grid(
@@ -306,9 +291,8 @@ SEQ2/SEQ4 MS samples share the left half of the map, the SEQ1 samples
 the right. The composition follows the sequencing batch even more
 closely (0.42; diagnosis 0.15).
 
-Metadata separation asks the same question of every column of the sample
-table at once, on the distances combined over all cell types (the
-covariate screen’s “all cell types” row, each column alone):
+Metadata separation, each column of the sample table on the distances
+combined over all cell types:
 
 ``` r
 cao$estimateMetadataSeparation(show.warning = FALSE)
@@ -322,9 +306,8 @@ Only the two batches separate the samples significantly (adj. R² about
 
 ### Setting the model
 
-The model contains the diagnosis only; the reference level is `Control`.
-The batches are compared with it in a section of their own below, and
-the other covariates in the robustness section.
+Here we test the effect of the *diagnosis*, with `Control` as the
+reference. The batch models are compared with this one below.
 
 ``` r
 cao$setModel(~ diagnosis, test = "diagnosis")
@@ -341,8 +324,8 @@ cao$model
 
 ### Cluster-based
 
-The loadings of the cell-type proportions, relative to a reference set
-of cell types that do not change among themselves:
+We estimate the change in each cell type’s abundance relative to the
+others:
 
 ``` r
 cao$estimateComposition()
@@ -360,10 +343,8 @@ glial and vascular populations whose proportions do not change relative
 to each other (OL, astrocytes, OPC, EN-PYR, `Glia-MIX`, endothelial and
 B cells).
 
-The contrast tree explains the change with as few balances as possible
-(each node compares the geometric-mean proportions of its two sides
-between the conditions), and the predicted proportions at the two
-conditions do not depend on a reference:
+The contrast tree summarizes the change with as few balances as
+possible, and the predicted proportions do not depend on a reference:
 
 ``` r
 cao$plotContrastTree()
@@ -386,28 +367,23 @@ go from about 22 % and 12 % of the nuclei in controls to 6 % and 3.5 %
 in MS, the oligodendrocytes from 9 % to 30 %, the microglia from 0.2 %
 to 4.5 %.
 
-The samples’ own proportions of the cell types that change most, with
-the fitted proportion of each condition:
+The samples behind these estimates (women and men as different symbols):
 
 ``` r
-cao$plotCompositionSamples(n.top = 12)
+cao$plotCompositionSamples(n.top = 12, shape.by = "sex")
 ```
 
 ![](ms_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
 
-The changes are carried by most samples of each arm. One MS sample
-stands out: `4_D9` has no EN-L2-3 or EN-L4 nuclei (open circles at the
-pseudocount) and the largest IN-SST share of all samples; the
-composition without it is fitted below.
+Most samples of each arm carry the changes. One MS sample stands out:
+`4_D9` has no EN-L2-3 or EN-L4 nuclei (open symbols at the pseudocount)
+and the largest IN-SST share; the composition without it is fitted
+below.
 
 ### Cluster-free
 
-The density map asks the composition question without the annotation: in
-diffusion neighborhoods of the cell graph, whether the cells of one
-condition are denser. The panels show the change of the density (log2
-fold change), its z-score against the null pooled over the cells, and
-the adjusted z-score; the outlines mark the regions where most cells are
-significant.
+The density map asks the composition question in diffusion neighborhoods
+of the cell graph (outlined: significant regions):
 
 ``` r
 cao$estimateDensityMap()
@@ -417,19 +393,18 @@ cao$plotDensityMap()
 ![](ms_cacoa_files/figure-gfm/density-1.png)<!-- -->
 
 The map agrees with the composition and locates it: the upper-layer
-excitatory neurons lose density (most of EN-L2-3 and EN-L4 is called),
-the microglia and phagocytes gain it, and so does a tail at one end of
-the astrocytes, while the rest of the astrocytes and the
+excitatory neurons lose density (most of EN-L2-3 and EN-L4 is
+significant), the microglia and phagocytes gain it, and so does a tail
+at one end of the astrocytes, while the rest of the astrocytes and the
 oligodendrocytes gain only mildly. The interneurons are mildly depleted
-but not called.
+but not significantly.
 
 #### The reactive astrocytes
 
-The preprint’s cluster-free figure singled out a tail of the astrocytes,
-denser in MS and invisible at the level of the cell type: a
-sub-population expressing GFAP, CD44 and TNC, markers of reactive
-astrocytes. The density change on the astrocyte region of the embedding,
-next to the markers (log expression):
+The preprint singled out a tail of the astrocytes, denser in MS and
+invisible at the level of the cell type. We zoom in on the astrocytes
+and compare the density change with the reactive-astrocyte markers GFAP,
+CD44 and TNC:
 
 ``` r
 ast <- names(cao$cell.groups)[cao$cell.groups == "Astrocytes"]
@@ -446,7 +421,7 @@ cowplot::plot_grid(plotlist = gg, ncol = 2)
 
 ![](ms_cacoa_files/figure-gfm/astro-tail-1.png)<!-- -->
 
-The called tail is where GFAP, CD44 and TNC are expressed most: a
+The significant tail is where GFAP, CD44 and TNC are expressed most: a
 reactive state that the astrocytes as a whole do not show (the per-type
 test of the astrocytes, below, is not significant).
 
@@ -454,37 +429,15 @@ test of the astrocytes, below, is not significant).
 
 ### Cluster-based
 
-For each cell type, the size of the shift comes from the distances
-between the samples’ pseudobulk profiles (the normalized shift, with the
-noise band of the relabelings and a jackknife interval); its
-significance comes from gsd, which sums the per-gene changes against a
-sampling-noise model. The margin counts the genes changed at a
-gene-level FDR of 10 %.
+We estimate how far each cell type’s expression moves between the
+conditions (the normalized shift, with the range expected under
+permutation of the sample labels and a jackknife interval), with its
+significance from gsd; the margin counts the genes changed at a
+gene-level FDR of 10 %:
 
 ``` r
-print(cao$estimateExpressionShifts())
+cao$estimateExpressionShifts()
 ```
-
-    Expression shifts: diagnosis: MS vs Control; unadjusted; 999 block permutations (smallest p 0.001-0.012); statistic gsd
-       celltype  n n.mag shift padj.shift   var padj.var total padj.total
-         EN-PYR 16    12  0.20      0.082  0.36    0.091  0.37      0.030
-        EN-L2-3 20    20  0.18      0.051  0.08    0.460  0.21      0.045
-             OL 21    20  0.15      0.051  0.24    0.091  0.25      0.030
-          EN-L4 20    20  0.13      0.057  0.07    0.610  0.16      0.073
-      Microglia 15    14  0.10      0.051  0.31    0.460  0.24      0.420
-         IN-VIP 21    21  0.10      0.051  0.05    0.610  0.12      0.054
-        EN-L5-6 20    20  0.09      0.054  0.04    0.610  0.11      0.073
-     Astrocytes 21    21  0.08      0.054  0.08    0.610  0.11      0.054
-         EN-MIX 21    20  0.07      0.051  0.08    0.460  0.10      0.073
-       Glia-MIX 15     9  0.05      0.320  0.22    0.610  0.14      0.420
-        IN-SV2C 21    21  0.05      0.220  0.01    0.850  0.05      0.110
-          IN-PV 21    21  0.04      0.240  0.04    0.620  0.06      0.170
-            OPC 21    21  0.04      0.054  0.06    0.610  0.06      0.097
-         IN-SST 21    21  0.01      0.200  0.01    0.850  0.02      0.640
-     Endo cells 11    10 -0.02      0.200 -0.03    0.850 -0.03      0.800
-      0 of 15 cell types with a significant shift (BH 5%); global p: shift 0.044, var 0.067, total 0.029
-      not tested: Phagocytes, Stromal cells, B cells, T cells
-      (normalized effects; full tables in $results and $wide)
 
 ``` r
 cao$plotExpressionShifts()
@@ -501,10 +454,8 @@ EN-L2-3 (357 at a gene-level FDR of 10 %), OL (261), EN-L4 (194) and
 IN-VIP (182). The section on the batches shows why the test misses by so
 little.
 
-The genes behind the shifts: the top genes of the gene-level test in six
-cell types (by default the plot takes the significant ones, and none
-passes 5 % here), dots for the genes changed at a gene-level FDR of 10 %
-(size \|z\|, color the log2 fold change):
+The genes behind the shifts of six cell types (none passes 5 %, so they
+are named; size: \|z\|, color: log2 fold change):
 
 ``` r
 cao$plotExpressionShiftGenes(cell.types = c("EN-L2-3", "EN-L4", "IN-VIP", "OL", "Astrocytes", "Microglia"))
@@ -516,9 +467,8 @@ The heat-shock genes (`HSP90AA1`, `HSPA8`, `HSP90AB3P`) and ribosomal
 genes are up in the neurons and the oligodendrocytes; the astrocytes
 raise `AQP4` and `VCAN`, the microglia `MYO1E`.
 
-The dispersion change (`effect = "var"`: the log2 ratio of the
-within-condition spread, at equal cell numbers) asks whether one
-condition is more heterogeneous:
+The dispersion change asks whether the samples of one condition vary
+more among themselves:
 
 ``` r
 cao$plotExpressionShifts(effect = "var")
@@ -529,8 +479,7 @@ cao$plotExpressionShifts(effect = "var")
 The MS samples tend to be more heterogeneous, but no dispersion change
 is significant (EN-PYR and OL come closest, 0.09).
 
-One cell type in detail: the samples on the first two MDS axes of its
-distances, and each sample’s distance to its condition’s center.
+One cell type in detail:
 
 ``` r
 cao$plotShiftDetail("EN-L2-3")
@@ -545,14 +494,13 @@ samples.
 
 ### Cluster-free
 
-The expression-shift map tests every neighborhood with the same per-gene
-statistic: the shift magnitude, its z-score against the pooled null and
-the adjusted z-score. `keep.genes = TRUE` keeps the per-gene evidence of
-the map, for the gene programs below.
+The expression-shift map tests every neighborhood with the same
+statistic; `keep.genes = TRUE` keeps the per-gene evidence for the gene
+programs below:
 
 ``` r
 cao$estimateShiftMap(keep.genes = TRUE)
-cao$plotShiftMap(font.size = c(2, 3))
+cao$plotShiftMap()
 ```
 
 ![](ms_cacoa_files/figure-gfm/shift-map-1.png)<!-- -->
@@ -563,9 +511,8 @@ oligodendrocytes and of EN-L5-6 most. A diffuse component of this kind
 is what a donor-level difference aligned with the diagnosis produces,
 and the batches are such a difference here.
 
-Per cell type, both maps are summarized by an exact group-level
-permutation test of the type’s mean statistic (labels: the share of the
-type’s cells called at FDR 5 %):
+Per cell type, both maps are summarized by a group-level test (labels:
+the share of the type’s cells significant at FDR 5 %):
 
 ``` r
 cao$estimateMapSummary("cell.density")
@@ -575,23 +522,27 @@ cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("clust
 
 ![](ms_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
 
-The density summary calls nine types: the phagocytes, microglia, T, B
-and endothelial cells up, EN-L2-3, EN-MIX, EN-L5-6 and EN-L4 down (54-91
-% of their cells). The astrocytes are not significant as a type (21 % of
-their cells, the tail). The expression-shift summary calls 16 of the 19
-types; only IN-PV, IN-SST and EN-PYR are not.
+The density summary finds nine types significant: the phagocytes,
+microglia, T, B and endothelial cells up, EN-L2-3, EN-MIX, EN-L5-6 and
+EN-L4 down (54-91 % of their cells). The astrocytes are not significant
+as a type (21 % of their cells, the tail). The expression-shift summary
+finds 16 of the 19 types significant; only IN-PV, IN-SST and EN-PYR are
+not.
 
 #### Gene programs
 
-Which genes change together, and where: the genes changed in the shift
-map, clustered into programs by the correlation of their changes over
-the cells. Each program has a score per cell (where it changes) and
-member genes; programs are found and described on the same data, so they
-are descriptive. The 1,000 genes changed in the most cells are clustered
-(`n.top.genes`).
+Gene programs group the genes whose changes follow the same pattern over
+the map. We take the 1,000 genes changed in the most cells and cluster
+their effects (log fold changes) by their correlation over the cells,
+each cell weighted by the precision of its estimate, into 10 programs.
+Clustering the effects rather than the z-scores keeps the statistical
+power, which is high for every gene in well-sampled regions, out of the
+similarity. The programs are numbered from the most localized
+(program 1) to the broadest; they are found and described on the same
+data, so they are descriptive.
 
 ``` r
-cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
+programs <- cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 ```
 
 ``` r
@@ -600,51 +551,79 @@ cao$plotGeneProgramScores()
 
 ![](ms_cacoa_files/figure-gfm/gene-program-scores-1.png)<!-- -->
 
+Per program, its genes most correlated with the program’s score:
+
+``` r
+cao$getGenePrograms()
+```
+
+               n.genes localization
+    Program 1       73        0.792
+    Program 2      109        0.407
+    Program 3      105        0.404
+    Program 4       85        0.353
+    Program 5      142        0.250
+    Program 6      118        0.245
+    Program 7      116        0.229
+    Program 8       87        0.150
+    Program 9       68        0.138
+    Program 10      97        0.078
+                                                               top.genes
+    Program 1     GNAO1, CLDN11, LINC01411, SEC14L5, PPP2R2B, GABPB1-AS1
+    Program 2                   LINC01106, CCNI, NDN, NDUFB2, CDKL5, SRI
+    Program 3       LINC00407, CST3, CTD-2277K2.1, ZNF83, MAP3K12, NUCB2
+    Program 4                    PTMAP5, BTG1, FTH1, IGSF10, ANKUB1, NCL
+    Program 5             PTMAP2, TMEM258, COPE, SEPT7P6, PSMB4, NDUFAF3
+    Program 6           APLP1, EDF1, WDR61, ATP6V1E1, GABARAPL2, FAM127A
+    Program 7        PSMB6, NACA2, TCEAL8, RP11-12M9.3, TRMT10C, RPS7P10
+    Program 8  RPL5P34, AC016739.2, RP11-475C16.1, RPL30, RPLP1, PLEKHA7
+    Program 9              ITFG3, GLRX, RP11-262D11.2, SVIP, UFSP2, TPT1
+    Program 10           TCEAL5, COX6A1P2, UBL5, COX6B1, TRMT112, ATP5G2
+
+Program 1 is the one program lower in MS: in the oligodendrocytes, with
+the myelin gene `CLDN11` (below). The others are higher in MS, again
+mostly in the oligodendrocytes, each with another population: program 3
+in the OPCs, program 4 in the astrocytes and the microglia (and lower in
+the OPCs), programs 7 and 8 in the microglia, program 9 at one end of
+the astrocytes.
+
+The genes of program 1:
+
 ``` r
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
 ![](ms_cacoa_files/figure-gfm/gene-program-genes-1.png)<!-- -->
 
-The 15 programs hold 45-104 genes each. Most are up in MS (red) and
-differ in where: program 1 covers the neurons and the oligodendrocytes,
-program 3 the OPCs and the interneurons, program 12 is down in the
-neurons and the OPCs. The genes most similar to program 1 are the
-heat-shock genes (`HSPH1`, `HSPA1A`) and neuronal stress genes (`UCHL1`,
-`BEX1`, `PEA15`): the neuronal stress response Schirmer et al. describe.
-
-To test programs, the split-sample test finds them on a random half of
-the samples and tests each one on the other half, by the shift map on
-its genes alone:
+Programs found and described on the same data are descriptive. The
+split-sample test finds programs on one half of the samples and tests
+them on the other half:
 
 ``` r
 split <- cao$testGeneProgramsSplit(n.programs = 8)
 split$summary
 ```
 
-      program n.genes n.cells.tested    called median.z group.p.min
-    1       1     147          17582 0.8367649 2.159020       0.006
-    2       2     173          17582 0.1846206 1.650958       0.014
-    3       3     158          17582 0.0000000 1.684792       0.018
-    4       4      97          17582 0.4746331 1.796386       0.008
-    5       5     111          17582 0.0000000 1.177606       0.029
-    6       6      96          17582 0.7137982 1.962224       0.006
-    7       7      91          17582 0.7134569 1.876367       0.006
-    8       8     127          17582 0.8243658 2.321408       0.006
+      program n.genes n.cells.tested    called  median.z group.p.min
+    1       1     109          24191 0.4701749 1.7185332       0.015
+    2       2     105          24191 0.4402877 1.6977921       0.019
+    3       3      78          24191 0.0000000 0.6122456       0.053
+    4       4     115          24191 0.7345707 2.3326881       0.008
+    5       5     176          24191 0.8392377 2.1648646       0.007
+    6       6     144          24191 0.7263858 2.1740580       0.013
+    7       7     144          24191 0.6220909 1.9312780       0.008
+    8       8     129          24191 0.3840685 1.4799142       0.013
 
-Six of the eight programs found on one half of the samples are called
-again on the other half (in 18-84 % of the tested cells, group p
-0.006-0.014); two (programs 3 and 5) are not called in any cell of the
-test half, although their group tests give p 0.018-0.029.
+Seven of the eight programs found on one half of the samples are called
+again on the other half (in 38-84 % of the tested cells, group-level
+p-values 0.007-0.019); one (program 3) is not called in any cell, and
+its group test gives p = 0.053.
 
 ## Differential expression and its function
 
 Differential expression asks which genes change, so that the change can
-be interpreted; it is not a measure of how much a cell type changed. Its
-counts follow the statistical power (the number of samples and cells),
-which is why the shift plot above shows them only as a margin.
-Pseudobulk limma-voom on the same model; positive fold changes are
-higher in MS:
+be interpreted functionally. We run pseudobulk limma-voom on the same
+model (positive: higher in MS):
 
 ``` r
 cao$estimateDEPerCellType(test = "limma-voom")
@@ -685,11 +664,9 @@ Most of the top genes are lower in MS; among the higher ones `APOD` and
 nuclei is a reminder that ambient RNA from the demyelinating lesion
 enters the neuronal profiles.
 
-Gene-set enrichment (GSEA over the GO biological processes) ranks the
-genes of each cell type by their signed DE z-score. The collapsed plots
-group the enriched terms into clusters named by their most frequent
-words, one column per cell type, separately for the terms up and down in
-MS:
+Gene-set enrichment (GSEA of the GO biological processes) ranks each
+cell type’s genes by their signed DE z-score; the collapsed plots group
+related terms:
 
 ``` r
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
@@ -723,7 +700,7 @@ IN-VIP: ion transport, synaptic signaling, axon guidance and
 extracellular-matrix organization, the synaptic-loss side of the same
 picture.
 
-## The batches
+## Controlling for the sequencing batch
 
 Two of the five sequencing batches hold MS samples only (SEQ2, SEQ4) and
 one controls only (SEQ5):
@@ -737,77 +714,54 @@ table(d$sample.meta$diagnosis, d$sample.meta$Seqbatch)
       Control    4    0    1    0    4
       MS         4    5    1    2    0
 
-A comparison over all samples therefore mixes batch differences into the
-MS effect. Two models restrict it. With the grouping term
-`(1 | Seqbatch)` the diagnosis is relabeled only within batches, so the
-samples of single-diagnosis batches keep their label in every
-relabeling; with `random.baseline = TRUE` the composition model fits a
-random intercept per batch instead, and keeps every sample’s
-information.
+A comparison without batch control therefore mixes batch differences
+into the MS effect. We control for the sequencing batch in two ways.
+With the grouping term `(1 | Seqbatch)` the diagnosis labels are
+permuted only within batches; with `random.baseline = TRUE` the
+composition model instead fits a random intercept per batch, which keeps
+the information of every sample. We refit the main analyses:
 
 ``` r
 cao$setModel(~ diagnosis + (1 | Seqbatch), test = "diagnosis")
-print(cao$estimateExpressionShifts(name = "shifts.batch"))
-```
-
-    Expression shifts: diagnosis: MS vs Control; unadjusted; 280 block permutations (smallest p 0.0036-0.1; 2 cell types with no relabeling); statistic gsd
-       celltype  n n.mag shift padj.shift  var padj.var total padj.total
-         EN-PYR 16    12  0.20      0.170   NA       NA    NA         NA
-        EN-L2-3 20    20  0.18      0.025 0.08     0.40  0.21      0.012
-             OL 21    20  0.15      0.033 0.24     0.40  0.25      0.013
-          EN-L4 20    20  0.13      0.025 0.07     0.43  0.16      0.012
-      Microglia 15    14  0.10      0.050 0.31     0.43  0.24      0.540
-         IN-VIP 21    21  0.10      0.025 0.05     0.48  0.12      0.013
-        EN-L5-6 20    20  0.09      0.029 0.04     0.40  0.11      0.012
-     Astrocytes 21    21  0.08      0.083 0.08     0.40  0.11      0.130
-         EN-MIX 21    20  0.07      0.025 0.08     0.40  0.10      0.012
-       Glia-MIX 15     9  0.05      0.460 0.22     0.90  0.14      0.600
-        IN-SV2C 21    21  0.05      0.083 0.01     0.85  0.05      0.031
-          IN-PV 21    21  0.04      0.029 0.04     0.43  0.06      0.023
-            OPC 21    21  0.04      0.029 0.06     0.40  0.06      0.013
-         IN-SST 21    21  0.01      0.033 0.01     0.83  0.02      0.540
-     Endo cells NA    10 -0.02      1.000   NA       NA    NA         NA
-      10 of 15 cell types with a significant shift (BH 5%); global p: shift 0.05, var 0.236, total 0.00714
-      not tested: Phagocytes, Stromal cells, B cells, T cells
-      (normalized effects; full tables in $results and $wide)
-
-``` r
+cao$estimateExpressionShifts(name = "shifts.batch")
 cao$estimateComposition(name = "coda.batch")
 cao$estimateComposition(random.baseline = TRUE, name = "coda.batch.random")
+cao$estimateDensityMap(name = "density.batch")
+cao$estimateShiftMap(name = "shift.map.batch")
 cao$setModel(~ diagnosis, test = "diagnosis", verbose = FALSE)
 ```
 
-The expression shifts over all samples and within batches:
+The expression shifts without (left) and with (right) control for the
+sequencing batch:
 
 ``` r
-cowplot::plot_grid(cao$plotExpressionShifts(), cao$plotExpressionShifts(name = "shifts.batch"),
-                   labels = c("all samples", "within sequencing batches"), label_size = 12, hjust = 0, label_y = 1, scale = 0.93, ncol = 2)
+cowplot::plot_grid(cao$plotExpressionShifts(title = "~ diagnosis"),
+                   cao$plotExpressionShifts(name = "shifts.batch", title = "~ diagnosis + (1 | Seqbatch)"), ncol = 2)
 ```
 
 ![](ms_cacoa_files/figure-gfm/batch-shifts-1.png)<!-- -->
 
-Within batches the same magnitudes become significant in 10 of the 15
-types (EN-L2-3, OL, EN-L4, IN-VIP, EN-L5-6, EN-MIX, IN-PV, OPC, IN-SST
-at adjusted p 0.025-0.033, the microglia at 0.05). The noise bands, the
-shift under relabeling, are narrower within batches: relabeling across
-batches moves the batch differences into the null distribution and
-widens it.
+With batch control the same magnitudes become significant in 10 of the
+15 types (EN-L2-3, OL, EN-L4, IN-VIP, EN-L5-6, EN-MIX, IN-PV, OPC,
+IN-SST at adjusted p 0.025-0.033, the microglia at 0.05). The null
+ranges (grey) are narrower: permuting the labels across batches moves
+the batch differences into the null distribution and widens it.
 
-The composition over all samples, within batches, and with a random
-intercept per batch:
+The composition without batch control, with permutation within batches,
+and with a random intercept per batch:
 
 ``` r
-cowplot::plot_grid(cao$plotComposition(center = "none"), cao$plotComposition(name = "coda.batch", center = "none"),
-                   cao$plotComposition(name = "coda.batch.random", center = "none"),
-                   labels = c("all samples", "within batches", "random intercept per batch"), label_size = 12, hjust = 0, label_y = 1, scale = 0.93, ncol = 3)
+cowplot::plot_grid(cao$plotComposition(center = "none", title = "~ diagnosis"),
+                   cao$plotComposition(name = "coda.batch", center = "none", title = "~ diagnosis + (1 | Seqbatch)"),
+                   cao$plotComposition(name = "coda.batch.random", center = "none", title = "random intercept per Seqbatch"), ncol = 3)
 ```
 
 ![](ms_cacoa_files/figure-gfm/batch-composition-1.png)<!-- -->
 
 For the composition it goes the other way: of the 11 cell types
-significant over all samples, none remains within batches, and five with
-a random intercept per batch (EN-L2-3, EN-L4, IN-PV, IN-SV2C and the
-microglia, adjusted p 0.029-0.037).
+significant without batch control, none remains with permutation within
+batches, and five with a random intercept per batch (EN-L2-3, EN-L4,
+IN-PV, IN-SV2C and the microglia, adjusted p 0.029-0.037).
 
 The share of each cell type’s log-ratio variance that lies between the
 batches, from the random-intercept fit:
@@ -834,23 +788,40 @@ or in the null distribution (the expression shifts). The
 random-intercept model, which keeps every sample but gives each batch
 its own baseline, is the more credible composition estimate.
 
+The cluster-free maps (adjusted z-scores) without (left) and with
+(right) control for the sequencing batch:
+
+``` r
+cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "density: ~ diagnosis")),
+                   cao$plotDensityMap(name = "density.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density: ~ diagnosis + (1 | Seqbatch)")),
+                   cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "expression shift: ~ diagnosis")),
+                   cao$plotShiftMap(name = "shift.map.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift: ~ diagnosis + (1 | Seqbatch)")),
+                   ncol = 2)
+```
+
+![](ms_cacoa_files/figure-gfm/batch-maps-1.png)<!-- -->
+
+With batch control the density map keeps the loss of the upper-layer
+neurons and the gains of the microglia and the astrocyte tail, with
+fewer significant cells; the expression-shift map becomes stronger in
+nearly every population. The maps repeat the per-type result: the
+batches hide expression differences and inflate composition differences.
+
 ### Without sample 4_D9
 
-One MS sample, `4_D9`, has no upper-layer excitatory neurons (EN-L2-3,
-EN-L4) and the largest IN-SST share of all samples (see the composition
-samples above). The composition without it:
+One MS sample, `4_D9`, has no upper-layer excitatory neurons and the
+largest IN-SST share. The composition with (left) and without it
+(right):
 
 ``` r
 cao$excludeSamples("4_D9")
 cao$estimateComposition(name = "coda.no4D9")
-cao$plotComposition(name = "coda.no4D9")
+cao$excludeSamples(NULL)
+cowplot::plot_grid(cao$plotComposition(title = "all samples"),
+                   cao$plotComposition(name = "coda.no4D9", title = "without 4_D9"), ncol = 2)
 ```
 
 ![](ms_cacoa_files/figure-gfm/composition-no-4D9-1.png)<!-- -->
-
-``` r
-cao$excludeSamples(NULL)
-```
 
 Without `4_D9` the neuronal losses become sharper, and IN-SST is
 significant too (adjusted p 0.002): its non-significance above was the
@@ -859,14 +830,14 @@ effect of one sample.
 ### Lesion stage
 
 `stage` splits the MS samples into acute or chronic active lesions and
-chronic inactive lesions. Each stage against control, as two tests of
-one model:
+chronic inactive lesions. We test each stage against control, as two
+tests of one model:
 
 ``` r
 cao$setModel(~ stage, test = c("stage: Acute/Chronic active vs Control", "stage: Chronic inactive vs Control"))
 cao$estimateExpressionShifts(name = "shifts.stage")
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.stage", test = 1), cao$plotExpressionShifts(name = "shifts.stage", test = 2),
-                   labels = c("active lesions", "chronic inactive lesions"), label_size = 12, hjust = 0, label_y = 1, scale = 0.93, ncol = 2)
+cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.stage", test = 1, title = "active lesions"),
+                   cao$plotExpressionShifts(name = "shifts.stage", test = 2, title = "chronic inactive lesions"), ncol = 2)
 ```
 
 ![](ms_cacoa_files/figure-gfm/stage-shifts-1.png)<!-- -->
@@ -911,8 +882,8 @@ and `5981_BA9` does the same in the neurons; in the microglia, which few
 controls carry, the controls `2_B4` and `25G_P3C1` move the shift most.
 No single sample creates the effect, but a few set its size.
 
-The sample distances left after the diagnosis is removed, colored by
-covariates the model leaves out:
+The sample distances that remain after the diagnosis is accounted for,
+colored by covariates not in the model:
 
 ``` r
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Seqbatch", shape.by = "diagnosis"),
@@ -926,9 +897,13 @@ Once the diagnosis is removed, the sequencing batch still explains 16 %
 of the sample distances (p 0.001) and the region 7 % (p 0.018); the RNA
 integrity explains nothing.
 
-The fit diagnostics: each sample’s residual in each cell type (how far
-it lies from its fitted position) and its influence (how much leaving it
-out moves the estimate), for the shifts and for the composition:
+The fit diagnostics show, for each sample and cell type, how far the
+sample lies from its fitted position (left) and how much it moves the
+estimate (right). Things to look for: a row that stands out in every
+cell type (a sample unlike the rest of its group), rows that move
+together (samples that share something the model does not include, such
+as a batch), and one condition systematically further from its fit (a
+more heterogeneous condition).
 
 ``` r
 cao$plotFitDiagnostics("expression.shifts", color.by = "Seqbatch")
@@ -942,40 +917,22 @@ cao$plotFitDiagnostics("composition", color.by = "Seqbatch")
 
 ![](ms_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
 
-The SEQ5 controls lie farthest from their fitted position in the
-neurons, and `5546_BA9` has the largest influence on the shifts. In the
-composition, `4_D9` has the three residuals beyond 3 (EN-L2-3, EN-L4,
-IN-SST) and moves those loadings by more than a standard error; `8_H10`
-has the fourth, in the B cells.
+The SEQ5 controls lie off their fitted position in the same direction in
+the neurons, a batch signature, and `5546_BA9` has the largest influence
+on the shifts. In the composition, `4_D9` has the three residuals beyond
+3 (EN-L2-3, EN-L4, IN-SST) and moves those loadings by more than a
+standard error; `8_H10` has the fourth, in the B cells.
 
 ### Other models
 
-The shifts refitted under alternative adjustment sets: each batch, the
-region and the age.
+We refit the shifts under alternative adjustment sets: each batch, the
+region and age:
 
 ``` r
-print(cao$checkSensitivity(covariate.sets = list(current = ~ diagnosis, "plus Seqbatch" = ~ diagnosis + Seqbatch,
-                                                 "plus Capbatch" = ~ diagnosis + Capbatch, "plus region" = ~ diagnosis + region,
-                                                 "plus age" = ~ diagnosis + age)))
+sens <- cao$checkSensitivity(covariate.sets = list(current = ~ diagnosis, "plus Seqbatch" = ~ diagnosis + Seqbatch,
+                                                   "plus Capbatch" = ~ diagnosis + Capbatch, "plus region" = ~ diagnosis + region,
+                                                   "plus age" = ~ diagnosis + age))
 ```
-
-    Sensitivity of 'diagnosis: MS vs Control' (shift) across 5 models: current [~diagnosis]; plus Seqbatch [~diagnosis + Seqbatch]; plus Capbatch [~diagnosis + Capbatch]; plus region [~diagnosis + region]; plus age [~diagnosis + age]
-      magnitude: distance model; significance: gsd (adjusted p < 0.05)
-      EN-PYR     magnitude stable; significant in 1 of 3 models (only with: plus region)
-      EN-L2-3    magnitude driven by sample 5546_BA9; significant in 2 of 5 models (only with: plus Seqbatch, plus region)
-      OL         magnitude driven by sample 7_G10; significant in 2 of 5 models (only with: plus Seqbatch, plus region)
-      EN-L4      magnitude driven by sample 5546_BA9; significant in 2 of 5 models (only with: plus Seqbatch, plus region)
-      Microglia  magnitude near zero (within the relabeling band); significant in 1 of 5 models (only with: plus region)
-      IN-VIP     magnitude driven by sample 5546_BA9; significant in 2 of 5 models (only with: plus Seqbatch, plus region)
-      EN-L5-6    magnitude driven by sample 5546_BA9; not significant in any of 5 models
-      Astrocytes magnitude driven by sample 5546_BA9; not significant in any of 5 models
-      EN-MIX     magnitude near zero (within the relabeling band); significant in 1 of 5 models (only with: plus region)
-      Glia-MIX   magnitude near zero (within the relabeling band); not significant in any of 5 models
-      IN-SV2C    magnitude near zero (within the relabeling band); not significant in any of 5 models
-      IN-PV      magnitude near zero (within the relabeling band); not significant in any of 5 models
-      OPC        magnitude near zero (within the relabeling band); significant in 2 of 5 models (only with: plus Seqbatch, plus region)
-      Endo cells magnitude near zero (within the relabeling band); significant in 1 of 3 models (only with: plus region)
-      IN-SST     magnitude near zero (within the relabeling band); not significant in any of 5 models
 
 ``` r
 cao$plotSensitivity()
@@ -987,42 +944,21 @@ Adjusting for either batch makes the shifts larger, not smaller (EN-L2-3
 from 0.18 to about 0.4, EN-L4 from 0.13 to 0.38, OL from 0.15 to
 0.25-0.29), because the batch-adjusted contrast is estimated within the
 mixed batches. With the sequencing batch in the model EN-L2-3, OL,
-EN-L4, IN-VIP and OPC are significant; with the capture batch none (its
-seven levels leave little to relabel); with the region nine types; with
-the age none. The microglial shift turns slightly negative once a batch
-is adjusted for, so for the microglia the batch structure, not the
-diagnosis alone, may carry the difference. Six magnitude verdicts are
-“driven by one sample” (the influence map above shows which samples move
-them most); the other types lie within the noise band.
+EN-L4, IN-VIP and OPC are significant; with the capture batch none (as a
+fixed covariate its seven levels use six of the 21 samples’ degrees of
+freedom); with the region nine types; with the age none. The microglial
+shift turns slightly negative once a batch is adjusted for, so for the
+microglia the batch structure, not the diagnosis alone, may carry the
+difference. Six magnitude verdicts are “driven by one sample” (the
+influence map above shows which samples move them most); the other types
+lie within the noise band.
 
 The same check for the composition:
 
 ``` r
-print(cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ diagnosis, "plus Seqbatch" = ~ diagnosis + Seqbatch,
-                                                                           "plus region" = ~ diagnosis + region, "plus age" = ~ diagnosis + age)))
+csens <- cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ diagnosis, "plus Seqbatch" = ~ diagnosis + Seqbatch,
+                                                                              "plus region" = ~ diagnosis + region, "plus age" = ~ diagnosis + age))
 ```
-
-    Sensitivity of 'diagnosis: MS vs Control' (loading) across 4 models: current [~diagnosis]; plus Seqbatch [~diagnosis + Seqbatch]; plus region [~diagnosis + region]; plus age [~diagnosis + age]
-      magnitude: loading (log2, relative to the geometric mean); significance: permutation test (vs the geometric mean) (adjusted p < 0.05)
-      Microglia     magnitude stable; significant in 3 of 4 models (not with: plus Seqbatch)
-      EN-L4         magnitude driven by sample 4_D9; significant in 2 of 4 models (not with: plus Seqbatch, plus region)
-      EN-L2-3       magnitude driven by sample 4_D9; significant in 3 of 4 models (not with: plus Seqbatch)
-      Phagocytes    magnitude estimate changes by 64% (plus Seqbatch); significant in 3 of 4 models (not with: plus Seqbatch)
-      Stromal cells magnitude stable; significant in 3 of 4 models (not with: plus Seqbatch)
-      T cells       magnitude driven by sample 4_D9; significant in 2 of 4 models (not with: plus Seqbatch, plus region)
-      EN-MIX        magnitude stable; significant in 3 of 4 models (not with: plus Seqbatch)
-      EN-L5-6       magnitude stable; significant in 3 of 4 models (not with: plus Seqbatch)
-      IN-PV         magnitude stable; significant in 3 of 4 models (not with: plus Seqbatch)
-      IN-SV2C       magnitude stable; significant in 3 of 4 models (not with: plus Seqbatch)
-      IN-VIP        magnitude stable; significant in 3 of 4 models (not with: plus Seqbatch)
-      OL            magnitude near zero (within the relabeling band); not significant in any of 4 models
-      IN-SST        magnitude driven by sample 4_D9; not significant in any of 4 models
-      B cells       magnitude near zero (within the relabeling band); not significant in any of 4 models
-      Endo cells    magnitude near zero (within the relabeling band); not significant in any of 4 models
-      Astrocytes    magnitude near zero (within the relabeling band); not significant in any of 4 models
-      EN-PYR        magnitude near zero (within the relabeling band); not significant in any of 4 models
-      OPC           magnitude near zero (within the relabeling band); not significant in any of 4 models
-      Glia-MIX      magnitude near zero (within the relabeling band); not significant in any of 4 models
 
 ``` r
 cao$plotSensitivity(analysis = "composition")
@@ -1041,111 +977,17 @@ changes are stable in direction across all models.
   interneurons and gains microglia and other immune cells, as the study
   reports; the density map locates these changes and adds a reactive
   astrocyte tail that the cell types miss.
-- In expression, the shifts are small and diffuse; over all samples no
-  cell type passes 5 % (nine sit at 0.051-0.057), within sequencing
-  batches ten do. The neurons and the glia up-regulate translation and
-  oxidative phosphorylation, the neurons also the heat-shock genes (the
-  first gene program), and down-regulate synaptic and ion-transport
-  genes.
+- In expression, the shifts are small and diffuse; without batch control
+  no cell type passes 5 % (nine sit at 0.051-0.057), with the sequencing
+  batch controlled for ten do. The neurons and the glia up-regulate
+  translation and oxidative phosphorylation, the neurons also the
+  heat-shock genes, and down-regulate synaptic and ion-transport genes.
 - The batches are the strongest structure in the data and are nested in
   the diagnosis, so they can be neither adjusted for cleanly nor ruled
-  out: comparing within batches sharpens the expression result and
+  out: permuting within batches sharpens the expression result and
   removes the composition result, and a random intercept per batch keeps
   five composition changes. `stage` refines the diagnosis, and its
   chronic inactive arm is confounded with the batches.
 - A few samples set the size of the effects: the control `5546_BA9` for
   the shifts, the MS sample `4_D9` (no upper-layer neurons) for the
   composition.
-
-## Session info
-
-``` r
-sessionInfo()
-```
-
-    R version 4.5.1 (2025-06-13)
-    Platform: x86_64-pc-linux-gnu
-    Running under: Red Hat Enterprise Linux 10.2 (Coughlan)
-
-    Matrix products: default
-    BLAS/LAPACK: FlexiBLAS OPENBLAS;  LAPACK version 3.12.0
-
-    locale:
-     [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
-     [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   
-     [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          
-    [10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   
-
-    time zone: Europe/Vienna
-    tzcode source: system (glibc)
-
-    attached base packages:
-    [1] stats     graphics  grDevices utils     datasets  methods   base     
-
-    other attached packages:
-    [1] cacoa_0.5.0  Matrix_1.7-6
-
-    loaded via a namespace (and not attached):
-      [1] DBI_1.3.0                   gson_0.2.2                 
-      [3] rlang_1.3.0                 magrittr_2.0.4             
-      [5] DOSE_4.4.0                  matrixStats_1.5.0          
-      [7] compiler_4.5.1              RSQLite_3.53.3             
-      [9] coda.base_1.0.8             sccore_1.0.7               
-     [11] png_0.1-9                   systemfonts_1.3.1          
-     [13] vctrs_0.7.3                 reshape2_1.4.5             
-     [15] stringr_1.5.2               pkgconfig_2.0.3            
-     [17] crayon_1.5.3                fastmap_1.2.0              
-     [19] XVector_0.50.0              labeling_0.4.3             
-     [21] rmarkdown_2.30              enrichplot_1.30.5          
-     [23] purrr_1.1.0                 bit_4.6.0                  
-     [25] xfun_0.53                   cachem_1.1.0               
-     [27] aplot_0.3.2                 jsonlite_2.0.0             
-     [29] blob_1.3.0                  tidydr_0.0.7               
-     [31] DelayedArray_0.36.1         BiocParallel_1.44.0        
-     [33] tweenr_2.0.3                irlba_2.4.1                
-     [35] cluster_2.1.8.3             parallel_4.5.1             
-     [37] R6_2.6.1                    stringi_1.8.7              
-     [39] RColorBrewer_1.1-3          GenomicRanges_1.62.1       
-     [41] GOSemSim_2.36.0             SummarizedExperiment_1.40.0
-     [43] Rcpp_1.1.2                  Seqinfo_1.0.0              
-     [45] knitr_1.50                  ggtangle_0.1.5             
-     [47] R.utils_2.13.0              IRanges_2.44.0             
-     [49] splines_4.5.1               igraph_2.3.4               
-     [51] tidyselect_1.2.1            abind_1.4-8                
-     [53] qvalue_2.42.0               yaml_2.3.10                
-     [55] codetools_0.2-20            lattice_0.23-1             
-     [57] tibble_3.3.0                plyr_1.8.9                 
-     [59] Biobase_2.70.0              treeio_1.34.0              
-     [61] withr_3.0.2                 KEGGREST_1.50.0            
-     [63] S7_1.0.0                    evaluate_1.0.5             
-     [65] gridGraphics_0.5-1          scatterpie_0.2.6           
-     [67] polyclip_1.10-7             Biostrings_2.78.0          
-     [69] pillar_1.11.1               ggtree_4.0.5               
-     [71] MatrixGenerics_1.22.0       stats4_4.5.1               
-     [73] clusterProfiler_4.18.4      ggfun_0.2.2                
-     [75] generics_0.1.4              S4Vectors_0.48.1           
-     [77] ggplot2_4.0.4               scales_1.4.0               
-     [79] tidytree_0.4.9              glue_1.8.0                 
-     [81] gdtools_0.6.0               lazyeval_0.2.3             
-     [83] tools_4.5.1                 ggnewscale_0.5.2           
-     [85] data.table_1.18.6.1         locfit_1.5-9.12            
-     [87] fgsea_1.36.2                ggiraph_0.9.7              
-     [89] fs_1.6.6                    fastmatch_1.1-8            
-     [91] cowplot_1.2.0               grid_4.5.1                 
-     [93] tidyr_1.3.2                 ape_5.8-1                  
-     [95] AnnotationDbi_1.72.0        nlme_3.1-172               
-     [97] patchwork_1.3.2             ggforce_0.5.0              
-     [99] cli_3.6.5                   rappdirs_0.3.3             
-    [101] fontBitstreamVera_0.1.1     S4Arrays_1.10.1            
-    [103] dplyr_1.2.1                 gtable_0.3.6               
-    [105] R.methodsS3_1.8.2           yulab.utils_0.2.6          
-    [107] DESeq2_1.50.2               digest_0.6.37              
-    [109] fontquiver_0.2.1            BiocGenerics_0.56.0        
-    [111] SparseArray_1.10.10         ggrepel_0.9.8              
-    [113] ggplotify_0.1.4             org.Hs.eg.db_3.22.0        
-    [115] htmlwidgets_1.6.4           farver_2.1.2               
-    [117] memoise_2.0.1               htmltools_0.5.8.1          
-    [119] R.oo_1.27.1                 lifecycle_1.0.5            
-    [121] httr_1.4.7                  GO.db_3.22.0               
-    [123] fontLiberation_0.1.0        bit64_4.8.6                
-    [125] MASS_7.3-66                

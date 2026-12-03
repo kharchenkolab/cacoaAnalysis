@@ -21,10 +21,12 @@ cohort of the Cacoa preprint: 17 samples of 10 patients, 7 of them with both a t
 
 What this notebook shows beyond the quick start:
 
-- a **paired design**: the grouping term `(1 | patient)` relabels the condition within patients, and the notebook compares it with
-  the unpaired model, with the patient as a fitted factor and, for the composition and the DE, with a random intercept per
-  patient;
+- a **paired design**: the grouping term `(1 | patient)` restricts the permutations of the condition to within patients, so each tumor is compared
+  with the normal skin of the same patient. Each main result is shown
+  for the unpaired and the paired model side by side, and for the patient as a fitted factor or a random intercept where
+  these apply;
 - populations present in one condition only (the tumor-specific keratinocytes), left out of the composition test;
+- the expression-shift map on two cell graphs;
 - differential expression and its functional interpretation, next to the expression shifts.
 
 ```{r libs}
@@ -34,8 +36,8 @@ library(cacoa)
 ## Initialization
 
 `prepare_scc_inputs.R` (next to this notebook) builds the input from the preprint's Conos object: raw counts, the paper's
-annotation, the cell graph and UMAP, a Harmony graph of the same cells, and the sample table (per sample the condition, the
-patient and two technical summaries: the number of cells and the median UMI count per cell).
+annotation, the cell graph and UMAP, a Harmony graph of the same cells, and the sample table (condition, patient, the number of
+cells and the median UMI count per cell).
 
 ```{r load}
 d <- readRDS(params$inputs)
@@ -49,10 +51,10 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
 ```{r embedding, fig.width = 11, fig.height = 5}
-cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.2, alpha = 0.2, font.size = c(2, 3))
+cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.2, alpha = 0.2)
 ```
 
-The keratinocyte compartment separates by condition on the embedding; the immune and stromal populations mix more.
+The keratinocytes separate by condition on the embedding; the immune and stromal populations mix more.
 
 ## The model
 
@@ -66,14 +68,14 @@ print(cao$checkDesign(test = "condition"))
 cao$plotDesign("balance")
 ```
 
-The check recognizes the pairing: every patient holds at most one sample per condition, which makes `patient` a grouping factor
-rather than a covariate. The median UMI count is somewhat higher in the tumor samples.
+Every patient holds at most one sample per condition, so `patient` is a grouping factor rather than a covariate. The median UMI
+count is somewhat higher in the tumors.
 
 ### What the covariates explain
 
 The patient has 10 levels for 17 samples, so it is screened only when named:
 
-```{r screen, message = TRUE}
+```{r screen}
 cao$screenCovariates(covariates = c("condition", "patient", "n.cells", "median.umi"))
 ```
 
@@ -85,18 +87,14 @@ cao$plotCovariateScreen()
 cao$plotVariancePartition(c("condition", "patient"))
 ```
 
-Metadata separation: every column of the sample table against the expression distances combined over all cell types (the screen's
-"all cell types" row, each column alone):
-
 ```{r metadata-separation, fig.width = 6, fig.height = 4}
 cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-Once the condition is accounted for, the patient explains about as much of the between-sample variation as the condition in
-most cell types (its unique share in the variance partition). On its own it explains nothing (adjusted R² below zero on the
-sample maps below): the tumor-normal difference dominates the distances, and the patient differences show only within each arm.
-On the maps the condition separates the arms along the first axis, in the differentiated keratinocytes most clearly.
+Once the condition is accounted for, the patient explains about as much of the between-sample variation as the condition in most
+cell types. On its own it explains nothing: the tumor-normal difference dominates the distances, and the patient differences show
+only within each arm. On the sample maps the condition separates the arms along the first axis:
 
 ```{r plot-sample-maps, fig.width = 15, fig.height = 4}
 cowplot::plot_grid(cao$plotSampleDistances(cell.type = "KC_Diff", color.by = "patient", shape.by = "condition"),
@@ -106,38 +104,46 @@ cowplot::plot_grid(cao$plotSampleDistances(cell.type = "KC_Diff", color.by = "pa
 
 ### Setting the model
 
-The pairing enters the model as a grouping term: `(1 | patient)` is not fitted, it restricts the relabeling of the condition to
-within patients.
+The pairing enters the model as a grouping term: `(1 | patient)` is not estimated as an effect; it restricts the permutations of the condition to within
+patients.
 
 ```{r set-model}
 cao$setModel(~ condition + (1 | patient), test = "condition")
 cao$model
 ```
 
-The printout gives the relabelings: the 7 pairs flip their labels, and the three patients with one sample exchange their labels
-among themselves as whole patients, which bounds the smallest attainable p-value.
+The permutations swap the labels within each of the 7 pairs, and the three patients with a single sample exchange labels
+among themselves; this limits the number of distinct permutations and hence the smallest attainable p-value. Below, each main analysis is run with this model and with the unpaired model
+`~ condition`.
 
 ## Composition
 
 ### Cluster-based
 
-As in the preprint, the tumor-specific keratinocytes (`TSK`) are left out of the composition test: they occur in tumors only,
-so their change is a property of the annotation rather than a finding.
+The tumor-specific keratinocytes (`TSK`) occur in tumors only, so they are left out of the composition test. Here we estimate the
+loadings without the pairing, with permutation within patients, and with a random intercept per patient
+(`random.baseline = TRUE`: every patient contributes a baseline):
 
-```{r composition, fig.width = 8, fig.height = 7}
+```{r composition}
 cao$estimateComposition(cells.to.remove = "TSK")
-cao$plotComposition()
+cao$estimateComposition(cells.to.remove = "TSK", formula = ~ condition, name = "coda.unpaired")
+cao$estimateComposition(cells.to.remove = "TSK", random.baseline = TRUE, name = "coda.random")
 ```
 
-The tumor-enriched dendritic cells (`PDC`, `ASDC`), B cells and macrophages rise, the differentiated and cycling keratinocytes and
-the eccrine cells take a smaller share of the tumors.
-
-```{r contrast-tree, fig.width = 10, fig.height = 6}
-cao$plotContrastTree()
+```{r plot-composition, fig.width = 16, fig.height = 6.5}
+cowplot::plot_grid(cao$plotComposition(name = "coda.unpaired", title = "unpaired: ~ condition"),
+                   cao$plotComposition(title = "paired: ~ condition + (1 | patient)"),
+                   cao$plotComposition(name = "coda.random", title = "random intercept per patient"), ncol = 3)
 ```
 
-```{r predicted-proportions, fig.width = 10, fig.height = 4.5}
-cao$plotCodaCellTypes(value = "predicted")
+The loadings hardly change; what changes is how far they stand out from the permutation null (grey bands). Comparing samples
+within patients removes the patient differences, and more cell types pass: 2 without the pairing, 7 with permutation within patients, 9 with the random intercept. The dendritic cells (`PDC`, `ASDC`), B cells and macrophages rise in the tumors; the
+differentiated and cycling keratinocytes and the eccrine cells fall.
+
+The random intercept also estimates the share of each cell type's log-ratio variance that lies between patients:
+
+```{r icc}
+round(cao$test.results$coda.random$random$icc, 2)
 ```
 
 Each patient's two samples joined by a line show what the pairing uses: the patients differ widely in their proportions, but the
@@ -147,39 +153,65 @@ change from normal to tumor goes the same way in nearly every patient.
 cao$plotCompositionSamples(n.top = 8, pair.by = "patient")
 ```
 
+```{r contrast-tree, fig.width = 10, fig.height = 6}
+cao$plotContrastTree()
+```
+
+```{r predicted-proportions, fig.width = 10, fig.height = 4.5}
+cao$plotCodaCellTypes(value = "predicted")
+```
+
 ### Cluster-free
 
-```{r density, fig.width = 15, fig.height = 5, message = TRUE}
+Here we compute the density map with the paired and the unpaired model:
+
+```{r density}
 cao$estimateDensityMap()
+cao$estimateDensityMap(formula = ~ condition, name = "density.unpaired")
+```
+
+```{r plot-density, fig.width = 13, fig.height = 4.6}
 cao$plotDensityMap()
 ```
 
-The density map finds the same changes without the annotation: denser in the tumors are the plasmacytoid dendritic cells, the
-macrophage and `CD1C` dendritic-cell region and the tip of the `CLEC9A` dendritic cells; less dense are the basal and the
-differentiated keratinocytes.
+```{r plot-density-pairing, fig.width = 11, fig.height = 5}
+cowplot::plot_grid(cao$plotDensityMap(name = "density.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
+                   cao$plotDensityMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
+```
+
+The density map finds the composition changes without the annotation: denser in the tumors are the plasmacytoid dendritic cells,
+the macrophage and `CD1C` dendritic-cell region and the tip of the `CLEC9A` dendritic cells; less dense are the basal and
+differentiated keratinocytes. As for the cluster-based test, the pairing sharpens the map.
 
 ## Expression shifts
 
 ### Cluster-based
 
-```{r shifts, message = TRUE}
+Here we estimate the shifts with the paired model, the unpaired model and the patient as a fitted factor:
+
+```{r shifts}
 cao$estimateExpressionShifts()
+cao$estimateExpressionShifts(formula = ~ condition, name = "shifts.unpaired")
+cao$estimateExpressionShifts(formula = ~ condition + patient, name = "shifts.patient")
 ```
 
-```{r plot-shifts, fig.width = 9, fig.height = 6}
-cao$plotExpressionShifts()
+```{r plot-shifts, fig.width = 24, fig.height = 6.5}
+cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.unpaired", title = "unpaired: ~ condition"),
+                   cao$plotExpressionShifts(title = "paired: ~ condition + (1 | patient)"),
+                   cao$plotExpressionShifts(name = "shifts.patient", title = "patient as a factor"), ncol = 3)
 ```
 
-The genes behind the shifts of the cell types that change most (dots: changed at a gene-level FDR of 10 %):
+The tumor-only populations (`TSK`, `PDC`, B cells) cannot be tested. With the pairing, 12 of the 13 cell types with a measured
+shift change; only the MDSC do not. The keratinocyte states change most, then the fibroblasts. The grouping term only restricts the permutations, so the shifts and intervals are those of the unpaired model; what changes is the p-values. Permuting within patients allows far fewer distinct permutations, so the smallest attainable p-value rises (adjusted 0.014-0.019 against 0.0016
+unpaired), and the MDSC fall below the threshold. Here the paired analysis gains validity rather than power: the unpaired test treats the two
+samples of a patient as independent. The patient as a fitted factor makes the normalized shifts larger (the within-group spread
+shrinks once the patients are removed) but leaves 6 residual degrees of freedom, and the gene-level test then detects no genes.
+
+The genes behind the largest shifts (dots: changed at a gene-level FDR of 10 %):
 
 ```{r shift-genes, fig.width = 7, fig.height = 8}
 cao$plotExpressionShiftGenes()
 ```
-
-The tumor-only populations (`TSK`, `PDC`, B cells) cannot be tested. Of the 13 cell types with a measured shift, 12 shift
-significantly; only the MDSC do not. The keratinocyte states change most, followed by the fibroblasts and a group of immune and
-adnexal populations. The gene margin follows the same order: thousands of genes in the keratinocytes, about a hundred in the
-endothelial cells.
 
 ```{r plot-var, fig.width = 8, fig.height = 6}
 cao$plotExpressionShifts(effect = "var")
@@ -191,28 +223,40 @@ cao$plotShiftDetail("Fibroblast")
 
 ### Cluster-free
 
-`keep.genes = TRUE` keeps the per-gene evidence of the map, for the gene programs below.
+Here we compute the expression-shift map with the paired model, keeping the per-gene evidence for the gene programs below, and
+with the unpaired model:
 
-```{r shift-map, fig.width = 15, fig.height = 5}
+```{r shift-map}
 cao$estimateShiftMap(keep.genes = TRUE)
-cao$plotShiftMap(font.size = c(2, 3))
+cao$estimateShiftMap(formula = ~ condition, name = "shift.map.unpaired")
 ```
+
+```{r plot-shift-map, fig.width = 13, fig.height = 4.6}
+cao$plotShiftMap()
+```
+
+```{r plot-shift-map-pairing, fig.width = 11, fig.height = 5}
+cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
+                   cao$plotShiftMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
+```
+
+As for the cluster-based shifts, the two models give nearly the same map.
 
 #### The map on another graph
 
-The same map on a Harmony graph of the same cells, to see how much the result depends on the graph:
+Here we compute the same map on a Harmony graph of the same cells:
 
-```{r shift-map-harmony, fig.width = 15, fig.height = 5}
+```{r shift-map-harmony, fig.width = 13, fig.height = 4.6}
 cao.h <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
                    embedding = d$alternatives$harmony$embedding, graph = d$alternatives$harmony$graph, n.cores = params$n.cores, verbose = FALSE)
 cao.h$setOptions(n.permutations = params$n.permutations, seed = 1)
-cao.h$setModel(~ condition + (1 | patient), test = "condition")
+cao.h$setModel(~ condition + (1 | patient), test = "condition", verbose = FALSE)
 cao.h$estimateShiftMap()
-cao.h$plotShiftMap(font.size = c(2, 3))
+cao.h$plotShiftMap()
 ```
 
-Per cell type, the maps are summarized by an exact group-level permutation test of the type's mean statistic. The density map and
-the shift map on the preprint's graph, then the shift map on both graphs:
+Per cell type, an exact permutation test of each map at the group level: the density and shift maps on the preprint's graph, then the shift map on
+both graphs.
 
 ```{r map-summary, fig.width = 11, fig.height = 4.5}
 cao$estimateMapSummary("cell.density")
@@ -226,20 +270,18 @@ cowplot::plot_grid(cao$plotMapSummary("cluster.free.expr.shifts") + ggplot2::ggt
                    cao.h$plotMapSummary("cluster.free.expr.shifts") + ggplot2::ggtitle("Harmony graph"), ncol = 2)
 ```
 
-The density map calls the populations the composition calls. The shift map calls every cell type on both graphs, and on the
-preprint's graph in nearly all of their cells. On the Harmony graph, the tumor-only B cells and plasmacytoid dendritic cells are
-called in only 6 % and 4 % of their cells: there they form their own neighborhoods without normal cells, which cannot be compared
-between the conditions. On the preprint's alignment the same cells are linked to normal cells of other types and get a value.
-This is the graph dependence of the pf notebook seen from the other side: whether a population present in one condition only is
-compared at all depends on how the graph links it to the rest.
+On both graphs, the shift map detects changes in every cell type. On the Harmony graph, the tumor-only B cells and plasmacytoid dendritic cells
+are significant in only 6 % and 4 % of their cells: there they form their own neighborhoods without normal cells, which cannot be
+compared. On the preprint's alignment the same cells are linked to normal cells of other types and get a value. Whether a
+population present in one condition only is compared at all depends on how the graph links it to the rest.
 
 #### Gene programs
 
-Which genes change together, and where: the genes changed in the shift map, clustered into programs by the correlation of their
-changes over the cells; each program has a score per cell and member genes (descriptive: found and described on the same data).
-
-The 1,000 genes changed in the most cells are clustered (`n.top.genes`). Genes changed in only a few cells add noise rather
-than structure to the clustering.
+Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
+cells and cluster their effects (log fold changes) by their correlation over the cells, each cell weighted by the precision of
+its estimate, into 10 programs. Clustering the effects rather than the z-scores keeps the statistical power, which is high for
+every gene in well-sampled regions, out of the similarity. The programs are numbered from the most localized (program 1) to the
+broadest; they are found and described on the same data, so they are descriptive.
 
 ```{r gene-programs}
 cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
@@ -249,42 +291,61 @@ cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 cao$plotGeneProgramScores()
 ```
 
-Most programs change throughout the tissue, in the keratinocytes and the immune cells alike. Program 1 is up in the tumors in
-nearly every cell; its top genes (the z-scores of the map per gene, below) are interferon-response genes (`IFI6`, `MX1`,
-`EPSTI1`, `LY6E`, `TYMP`): the tumor tissue as a whole is in an interferon-stimulated state.
+Per program, its genes most correlated with the program's score:
+
+```{r gene-program-table}
+cao$getGenePrograms()
+```
+
+The programs separate the two compartments. Program 1, ribosomal-protein genes (`RPL23A`, `RPL18A`, `RPS2`), is higher in the
+tumor keratinocytes and lower in the macrophages and the CD1C dendritic cells. Programs 2, 3 and 6 rise in the myeloid cells
+(programs 3 and 6 also in the T cells and the fibroblasts) and hold interferon-induced and antigen-processing genes (`ANKRD22`,
+`PSMB8`, `TAP1`). Programs 4, 5, 7 and 8 are lower in the tumor keratinocytes, programs 9 and 10 higher, program 9 with the genes
+of activated keratinocytes `KRT6B` and `GJB2`.
+
+The genes of program 1:
 
 ```{r gene-program-genes, fig.width = 12, fig.height = 11}
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
-The split-sample test finds programs on a random half of the samples and tests each one on the other half:
+To test the programs, the split-sample test finds them on a random half of the samples and tests each on the other half:
 
 ```{r gene-programs-split}
 split <- cao$testGeneProgramsSplit(n.programs = 8)
 split$summary
 ```
 
-On the test half, seven of the eight programs are called in 87-100 % of the tested cells (`called`). The group-level p-value is
-0.094 for all of them: with about half of the 17 samples, a few pairs, that is the smallest value the relabeling allows, so the
-per-cell calls carry the evidence here.
+On the test half, all eight programs are called in 89-100 % of the tested cells (`called`), and the group-level p-value is 0.029
+for each of them.
 
 ## Differential expression and its function
 
-Pseudobulk limma-voom on the same model. The grouping term enters limma as a random intercept per patient: one correlation
-between the samples of a patient, shared by the genes of a cell type and estimated from them.
+Here we run pseudobulk limma-voom with the pairing as a random intercept per patient (one within-patient correlation per cell
+type, estimated from its genes), with the unpaired model and with the patient as a fixed factor:
 
 ```{r de}
 cao$estimateDEPerCellType(test = "limma-voom")
+cao$estimateDEPerCellType(test = "limma-voom", formula = ~ condition, name = "de.unpaired")
+cao$estimateDEPerCellType(test = "limma-voom", formula = ~ condition + patient, name = "de.fixed")
 head(cao$test.results$de[["KC_Diff"]]$res[, c("Gene", "log2FoldChange", "pvalue", "padj", "CellFrac")], 10)
 ```
 
-```{r plot-de-counts, fig.width = 8, fig.height = 4.5}
-cao$plotDECounts()
+```{r plot-de-counts, fig.width = 15, fig.height = 4.5}
+cowplot::plot_grid(cao$plotDECounts(name = "de.unpaired") + ggplot2::ggtitle("unpaired"),
+                   cao$plotDECounts() + ggplot2::ggtitle("random intercept per patient"),
+                   cao$plotDECounts(name = "de.fixed") + ggplot2::ggtitle("patient as a fixed factor"), ncol = 3)
 ```
+
+With the random intercept, more genes are found than without the pairing in every cell type with DE genes (in `KC_Diff`, about
+4,900 against 4,000). The patient as a fixed factor finds about as many in the keratinocytes, at the price of 9 of the 15 residual
+degrees of freedom.
 
 ```{r plot-volcano, fig.width = 6, fig.height = 5}
 cao$plotVolcano(cell.types = "Fibroblast")
 ```
+
+Gene-set enrichment: GSEA over the GO biological processes on the genes ranked by their signed DE z-score:
 
 ```{r gsea, eval = gsea.available}
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
@@ -300,21 +361,55 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.me
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-Up in the tumors: mitochondrial, ribosome-biogenesis and metabolic terms in the keratinocytes, the pilosebaceous cells and the
-melanocytes, interferon and innate-immune terms in the melanocytes, the macrophages and the dendritic cells, and cell-cycle terms
-in the T cells. Down in the tumors: epithelial development and differentiation terms in the keratinocytes and the adnexal cells,
-and cytoplasmic translation in the immune cells. The top terms of the fibroblasts, collagen and antigen presentation among them:
+Up in the tumors: mitochondrial, ribosome-biogenesis and metabolic terms in the keratinocytes, pilosebaceous cells and
+melanocytes, interferon and innate-immune terms in the melanocytes, macrophages and dendritic cells, and cell-cycle terms in the
+T cells. Down: epithelial differentiation in the keratinocytes and adnexal cells, and cytoplasmic translation in the immune
+cells. The top terms of the fibroblasts:
 
 ```{r plot-gsea-fibroblast, eval = gsea.available, fig.width = 8, fig.height = 7}
 cao$plotEnrichment(cell.type = "Fibroblast", name = "GSEA", genes = "up", n = 15)
 ```
 
-## What the pairing changes
+## Robustness
 
-The paired model against the unpaired one and against the patient as a fitted factor. For the expression shifts, the sensitivity
-check refits all three:
+### Single samples
 
-```{r sensitivity, message = TRUE}
+The fit diagnostics show, for each sample and cell type, how far the sample lies from the model's fit (left) and how much leaving
+it out moves the estimate (right); the samples are ordered and colored by their median UMI count. Patterns to look for: a row with
+many dark tiles (one sample driving several results), a column (a cell type the model fits poorly), or a gradient along the
+color (a technical covariate missing from the model).
+
+```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
+cao$plotFitDiagnostics("expression.shifts", color.by = "median.umi")
+```
+
+For the shifts, one sample stands out: the normal skin of patient P10 lies far from the other normal samples in the three
+keratinocyte states and moves their shifts by about one standard error each; the keratinocyte shifts are large enough to stay
+well away from zero without it (the leave-one-out ranges in the sensitivity plot below). The melanocyte shift rests mostly on one
+tumor, P2's (the dark influence tile), which the sensitivity check flags as "driven by one sample".
+
+```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
+cao$plotFitDiagnostics("composition", color.by = "median.umi")
+```
+
+For the composition, the strongest residual patterns sit at the ends of the depth range: the deepest sample (P1's tumor, few
+dendritic cells and macrophages) and the shallowest (P3's normal skin, few keratinocytes). Depth may shape which cells pass the
+quality filters; the sensitivity check below adds it to the model.
+
+The sample distances left after the condition is removed, colored by the technical summaries:
+
+```{r residual-maps, fig.width = 11, fig.height = 4.5}
+cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "condition"),
+                   cao$plotSampleDistances(values = "residual", color.by = "n.cells", shape.by = "condition"), ncol = 2)
+```
+
+The technical summaries hardly structure the residual distances.
+
+### Other models
+
+Here we refit the shifts and the composition with the technical summaries added to the paired model:
+
+```{r sensitivity}
 cao$checkSensitivity(covariate.sets = list(current = ~ condition + (1 | patient), "unpaired" = ~ condition,
                                            "patient as a factor" = ~ condition + patient,
                                            "plus n.cells" = ~ condition + n.cells + (1 | patient),
@@ -325,76 +420,7 @@ cao$checkSensitivity(covariate.sets = list(current = ~ condition + (1 | patient)
 cao$plotSensitivity()
 ```
 
-The grouping term only restricts the relabeling, so the paired shifts and their intervals are those of the unpaired model; the
-unpaired test already reaches its smallest p-value in most cell types, so the pairing gains little for the shifts. The patient as
-a fitted factor makes the normalized shifts larger (the within-group spread shrinks once the patients are removed) but leaves 6
-residual degrees of freedom, and the gene-level test then calls nothing.
-
-For the composition, the pairing matters. The loadings without the pairing, with it, and with a random intercept per patient
-(`random.baseline = TRUE`: the patient as a random baseline, every patient contributing):
-
-```{r pairing-composition, fig.width = 15, fig.height = 6}
-cao$setModel(~ condition, test = "condition", verbose = FALSE)
-cao$estimateComposition(cells.to.remove = "TSK", name = "coda.unpaired")
-cao$setModel(~ condition + (1 | patient), test = "condition", verbose = FALSE)
-cao$estimateComposition(cells.to.remove = "TSK", random.baseline = TRUE, name = "coda.random")
-cowplot::plot_grid(cao$plotComposition(name = "coda.unpaired", center = "none") + ggplot2::ggtitle("unpaired"),
-                   cao$plotComposition(center = "none") + ggplot2::ggtitle("paired: relabeling within patients"),
-                   cao$plotComposition(name = "coda.random", center = "none") + ggplot2::ggtitle("random intercept per patient"), ncol = 3)
-```
-
-The loadings hardly change; what changes is how much they stand out from the relabeling noise (gray bands). Comparing the samples
-within patients removes the patient differences from the comparison, and more cell types pass the adjustment: 2 without the
-pairing, 7 with the relabeling within patients, 9 with the random intercept. The random
-intercept estimates how much of each cell type's log-ratio variance lies between patients:
-
-```{r icc}
-round(cao$test.results$coda.random$random$icc, 2)
-```
-
-For the DE, limma-voom with the patient as a random intercept against the unpaired model and the patient as a fixed factor:
-
-```{r pairing-de, fig.width = 15, fig.height = 4.5}
-cao$setModel(~ condition, test = "condition", verbose = FALSE)
-cao$estimateDEPerCellType(test = "limma-voom", name = "de.unpaired")
-cao$setModel(~ condition + patient, test = "condition", verbose = FALSE)
-cao$estimateDEPerCellType(test = "limma-voom", name = "de.fixed")
-cao$setModel(~ condition + (1 | patient), test = "condition", verbose = FALSE)
-cowplot::plot_grid(cao$plotDECounts(name = "de.unpaired") + ggplot2::ggtitle("unpaired"),
-                   cao$plotDECounts() + ggplot2::ggtitle("random intercept per patient"),
-                   cao$plotDECounts(name = "de.fixed") + ggplot2::ggtitle("patient as a fixed factor"), ncol = 3)
-```
-
-With the random intercept, more genes are found than without the pairing in every cell type with DE genes (in `KC_Diff`, about
-4,900 against 4,000). The patient as a fixed factor finds about as many in the keratinocytes, at the price of 9 of the 15
-residual degrees of freedom (10 patients).
-
-## Robustness
-
-```{r plot-influence, fig.width = 8, fig.height = 5}
-cao$plotSampleInfluence()
-```
-
-```{r residual-maps, fig.width = 11, fig.height = 4.5}
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "n.cells", shape.by = "condition"), ncol = 2)
-```
-
-The technical summaries, not in the model, hardly structure the residual distances, and adding them to the model (above) changes
-little.
-
-The fit diagnostics: each sample's residual in each cell type and its influence on the estimate, for the shifts and the
-composition:
-
-```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
-cao$plotFitDiagnostics("expression.shifts", color.by = "median.umi")
-```
-
-```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
-cao$plotFitDiagnostics("composition", color.by = "median.umi")
-```
-
-```{r sensitivity-composition, message = TRUE}
+```{r sensitivity-composition}
 cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ condition + (1 | patient), "unpaired" = ~ condition,
                                                                      "plus n.cells" = ~ condition + n.cells + (1 | patient),
                                                                      "plus median.umi" = ~ condition + median.umi + (1 | patient)))
@@ -404,19 +430,15 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
 cao$plotSensitivity(analysis = "composition")
 ```
 
+Adding the number of cells or the depth changes neither the shifts nor the loadings much.
+
 ## Summary
 
 - Tumor against normal skin is a strong contrast in almost every population, led by the keratinocyte states; the tumor-only
-  populations show up in the composition and the cluster-free maps instead.
-- The patient pairing is a large second source of variation. As a grouping term it restricts the relabeling to within patients
-  and makes the composition test sharper; for the expression shifts it changes little here; as a fitted factor it spends most of
-  the degrees of freedom and finds nothing.
+  populations show up in the composition and the cluster-free maps.
+- The patient pairing is a large second source of variation. As a grouping term it sharpens the composition test (7 cell types
+  against 2 unpaired, 9 with a random intercept); for the expression shifts it leaves the estimates unchanged and raises the
+  smallest attainable p-value; as a fitted factor it spends most of the degrees of freedom.
 - In the DE, the random intercept per patient finds more genes than the unpaired model.
-- The gene programs of the shift map are broad and replicate on held-out samples; the first is an interferon response raised in
-  the tumors throughout the tissue.
-
-## Session info
-
-```{r session-info}
-sessionInfo()
-```
+- The gene programs of the shift map separate the keratinocytes from the immune cells and replicate on held-out samples;
+  interferon-induced and antigen-processing genes rise in the tumor myeloid cells.

@@ -8,8 +8,8 @@ the study records their ancestry, sex and age and, for the patients, the disease
 
 What this notebook shows beyond the quick start:
 
-- a large cohort with **covariates and a processing cohort**: age and ancestry adjusted for, the cohort as a grouping term, and
-  which results depend on that choice;
+- a large cohort with **covariates and a processing cohort**: every main result is computed without adjustment (`~ condition`)
+  and adjusted for age and ancestry with permutations within processing cohorts, side by side;
 - a contrast that **cannot be separated from the processing cohort** (flare against managed disease), and how the model report
   and a check on the healthy donors show it;
 - differential expression (limma-voom) and gene-set enrichment (the interferon signature of SLE), next to the expression shifts.
@@ -17,6 +17,7 @@ What this notebook shows beyond the quick start:
 
 ```python
 import anndata
+import matplotlib.pyplot as plt
 import pandas as pd
 from cacoa import tl, pl
 N_CORES, N_PERM = 16, 999
@@ -36,119 +37,6 @@ meta = adata.uns["sample_meta"]
 meta["condition"] = pd.Categorical(meta["condition"], ["Healthy", "SLE"])   # the reference level first, as R
 meta["disease_state"] = pd.Categorical(meta["disease_state"], ["healthy", "managed", "flare", "treated"])
 adata.obs["condition"] = pd.Categorical(adata.obs["sample"].map(meta["condition"]).astype(str), ["Healthy", "SLE"])
-meta.describe(include="all").T[["count", "unique", "top", "mean", "min", "max"]]
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>count</th>
-      <th>unique</th>
-      <th>top</th>
-      <th>mean</th>
-      <th>min</th>
-      <th>max</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>condition</th>
-      <td>261</td>
-      <td>2</td>
-      <td>SLE</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>disease_state</th>
-      <td>261</td>
-      <td>4</td>
-      <td>managed</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>cohort</th>
-      <td>261</td>
-      <td>4</td>
-      <td>C2</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>ethnicity</th>
-      <td>261</td>
-      <td>4</td>
-      <td>European American</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>sex</th>
-      <td>261</td>
-      <td>2</td>
-      <td>female</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>age</th>
-      <td>261.0</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>41.164751</td>
-      <td>20.0</td>
-      <td>83.0</td>
-    </tr>
-    <tr>
-      <th>n.cells</th>
-      <td>261.0</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>599.448276</td>
-      <td>456.0</td>
-      <td>600.0</td>
-    </tr>
-    <tr>
-      <th>median.umi</th>
-      <td>261.0</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>2156.172414</td>
-      <td>740.5</td>
-      <td>3858.5</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
-
-
-
-```python
 pd.crosstab(meta["condition"], meta["cohort"])
 ```
 
@@ -216,7 +104,7 @@ pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition
 
 
     
-![png](sle_cacoa_files/output_6_0.png)
+![png](sle_cacoa_files/output_5_0.png)
     
 
 
@@ -224,7 +112,7 @@ pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition
 
 ### The design
 
-The associations between the covariates (the tested one framed) and their balance between the two arms:
+The associations among the sample-level variables (the tested one framed), and their balance between the two conditions:
 
 
 ```python
@@ -233,7 +121,7 @@ pl.design_associations(meta, test="condition");
 
 
     
-![png](sle_cacoa_files/output_8_0.png)
+![png](sle_cacoa_files/output_7_0.png)
     
 
 
@@ -244,7 +132,7 @@ pl.design_balance(meta, "condition");
 
 
     
-![png](sle_cacoa_files/output_9_0.png)
+![png](sle_cacoa_files/output_8_0.png)
     
 
 
@@ -253,6 +141,9 @@ covariate of this one. The processing cohort is associated with the condition (`
 ancestry: the cohorts differ in whom they recruited.
 
 ### What the covariates explain
+
+The covariate screen tests each variable against the between-donor expression distances of every cell type, alone and next to
+the others:
 
 
 ```python
@@ -263,7 +154,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](sle_cacoa_files/output_11_0.png)
+![png](sle_cacoa_files/output_10_0.png)
     
 
 
@@ -274,12 +165,12 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](sle_cacoa_files/output_12_0.png)
+![png](sle_cacoa_files/output_11_0.png)
     
 
 
-The variance partition: the part of each cell type's between-donor variation that only the condition, the cohort, the ancestry
-or the age explains, and the shared part.
+The variance partition splits each cell type's between-donor variation into the parts only the condition, the cohort, the
+ancestry or the age explains, and the shared part:
 
 
 ```python
@@ -289,7 +180,7 @@ pl.variance_partition(parts);
 
 
     
-![png](sle_cacoa_files/output_14_0.png)
+![png](sle_cacoa_files/output_13_0.png)
     
 
 
@@ -298,8 +189,7 @@ between-donor variation than the condition: about 14 % against 3 % in the CD4 T 
 monocytes. Ancestry, age and sex explain a percent or two each; the median UMI count per cell differs between the cohorts and is
 associated with expression in its own right.
 
-Metadata separation: every usable column of the sample table against the expression distances combined over all cell types
-(the screen's "all cell types" row, each column alone).
+Metadata separation, every column of the sample table against the expression distances combined over all cell types:
 
 
 ```python
@@ -309,12 +199,12 @@ pl.metadata_separation(sep);
 
 
     
-![png](sle_cacoa_files/output_17_0.png)
+![png](sle_cacoa_files/output_16_0.png)
     
 
 
-The sample maps place the donors by the distances of their profiles, for all cell types together and for the composition;
-color is the cohort, shape the condition.
+The sample maps place the donors by the distances of their profiles (all cell types, composition); color is the cohort,
+shape the condition:
 
 
 ```python
@@ -324,7 +214,7 @@ pl.sample_map(D, meta, color_by="cohort", shape_by="condition", title="all cell 
 
 
     
-![png](sle_cacoa_files/output_19_0.png)
+![png](sle_cacoa_files/output_18_0.png)
     
 
 
@@ -336,23 +226,25 @@ pl.sample_map(Dc, meta, color_by="cohort", shape_by="condition", title="composit
 
 
     
-![png](sle_cacoa_files/output_20_0.png)
+![png](sle_cacoa_files/output_19_0.png)
     
 
 
-On the expression map the cohort explains 17 % of the distances and the condition 6 %: the donors group by cohort first
-(`C1` and `C4` apart from `C2`), and within a cohort by condition. The composition is much less structured by the cohort.
+The donors group by cohort first (`C1` and `C4` apart from `C2`; 17 % of the distances) and by condition within a cohort
+(6 %). The composition is much less structured by the cohort.
 
-### Setting the model
+### Two models
 
-The model adjusts for age and ancestry and treats the cohort as a grouping term: `(1 | cohort)` is not fitted, it restricts the
-relabeling of the condition to within cohorts. Sex is left out (17 men) and so is the median UMI count; the sensitivity analysis
-adds them.
+Here we compare two models throughout. The **unadjusted** model tests the condition alone. The **adjusted** model adds age and
+ancestry as covariates and controls for the processing cohort with the grouping term `(1 | cohort)`: the cohort is not estimated
+as an effect, but the condition is permuted only within cohorts, so differences between cohorts cannot pass for a condition
+effect. Sex (17 men) and the median UMI count are left out; the sensitivity analysis adds them.
 
 
 ```python
 FORMULA = "~ condition + age + ethnicity + (1 | cohort)"
 model = tl.set_model(adata, FORMULA, "condition", sample_meta=meta)
+plain = tl.set_model(adata, "~ condition", "condition", sample_meta=meta)
 model
 ```
 
@@ -364,33 +256,42 @@ model
     Test: condition: SLE vs Healthy  (reference 'Healthy': matched a control-like name; to change: test = "condition: Healthy vs SLE")
            adjusted for age, ethnicity; permutations: block within 9 strata (> 10 million distinct); 220 of 261 samples can change their value; smallest p-value 0.001
            shift > 0: SLE samples differ from Healthy samples in a common direction, beyond within-group variability
-    Samples: 261 used.   Issues: 1 note
+    Samples: 261 used.   Issues: 2 notes
       note: 'cohort': 1 of 4 levels hold one value of 'condition'; their samples keep it in every relabeling (220 of 261 samples can change their value)
+      note: continuous covariate(s) age with grouping variable(s) cohort: the rows of the design are exchanged within the groups (the covariate moves with the tested variable; approximate)
 
 
 
-The condition is exchanged within the cohorts, and within each cohort among donors of the same ancestry (9 strata). The 38
-healthy donors of `C1` and the 3 African American patients of `C3` keep their label, so 220 of the 261 donors can change their
-value. (R's report adds a note that age, a continuous covariate, moves with the relabeled rows: the exchange is approximate.)
+The condition is exchanged within cohorts, and within each cohort among donors of the same ancestry (9 strata). The 38 healthy
+donors of `C1` and the 3 African American patients of `C3` keep their label, so 220 of the 261 donors can change their value. Age
+is continuous, so the exchange of rows within cohorts is approximate (the note).
 
 ## Composition
 
 ### Cluster-based
 
+The composition test under both models:
+
 
 ```python
 comp = tl.composition(adata, model, n_randomizations=N_PERM)
-pl.composition(comp);
+comp_plain = tl.composition(adata, plain, n_randomizations=N_PERM)
+fig, axs = plt.subplots(1, 2, figsize=(15, 6))
+pl.composition(comp_plain, title="unadjusted: ~ condition", ax=axs[0], show=False)
+pl.composition(comp, title=f"adjusted: {FORMULA}", ax=axs[1]);
 ```
 
 
     
-![png](sle_cacoa_files/output_26_0.png)
+![png](sle_cacoa_files/output_25_0.png)
     
 
 
-The classical monocytes and proliferating cells expand in SLE, the non-classical monocytes too; the CD4 T, B and NK cells
-contract. The plasmacytoid dendritic cells (`pDC`) point down but do not pass (adjusted p 0.086).
+Both models find the expansion of the classical monocytes and proliferating cells and the loss of CD4 T, B and NK cells. They
+differ in the plasmacytoid dendritic cells (`pDC`): depleted without adjustment, not with it. The sensitivity
+analysis below traces this to the grouping term.
+
+The adjusted fit in more detail: the contrast tree, the predicted proportions, and the donors' own proportions (shape: sex):
 
 
 ```python
@@ -399,7 +300,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](sle_cacoa_files/output_28_0.png)
+![png](sle_cacoa_files/output_27_0.png)
     
 
 
@@ -410,20 +311,18 @@ pl.predicted_composition(comp);
 
 
     
-![png](sle_cacoa_files/output_29_0.png)
+![png](sle_cacoa_files/output_28_0.png)
     
 
 
-The donors' own proportions, for the cell types with the smallest p-values:
-
 
 ```python
-pl.composition_samples(comp, n_top=8);
+pl.composition_samples(comp, n_top=8, shape_by="sex", sample_meta=meta);
 ```
 
 
     
-![png](sle_cacoa_files/output_31_0.png)
+![png](sle_cacoa_files/output_29_0.png)
     
 
 
@@ -431,43 +330,55 @@ The changes are shifts of broad distributions, not of a few donors.
 
 ### Cluster-free
 
+The density map under both models (adjusted z-scores; outlined: regions called):
+
 
 ```python
 dm = tl.density_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
-pl.density_map(adata, dm);
+dm_plain = tl.density_map(adata, plain, n_permutations=N_PERM, n_cores=N_CORES)
+fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
+pl.density_map(adata, dm_plain, panels=("z_adj",), ax=[axs[0]], titles=["unadjusted: ~ condition"], show=False)
+pl.density_map(adata, dm, panels=("z_adj",), group_key=None, ax=[axs[1]], titles=[f"adjusted: {FORMULA}"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_34_0.png)
+![png](sle_cacoa_files/output_32_0.png)
     
 
 
-The density map agrees with the composition: the classical monocytes gain density, most of the CD4 T cells lose it.
+The two models differ most here. Without adjustment the map finds significant changes across the whole embedding: the monocyte
+gain and the CD4 T-cell loss, and also lower density in the NK, B and plasmacytoid dendritic cells, higher in the proliferating
+cells, and a mix of gains and losses in the CD8 T cells. With adjustment, only the monocyte gain and the CD4 T-cell loss remain.
+When the condition is permuted across cohorts, the cohorts' different compositions are attributed to the condition; when it is
+permuted within cohorts, they are not.
 
 ## Expression shifts
 
 ### Cluster-based
 
-The size of each cell type's shift from the distance model, its significance from gsd; the margin counts the genes changed at a
-gene-level FDR of 10 %.
+The expression shifts under both models (size from the distance model, significance from gsd):
 
 
 ```python
 gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
 sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-pl.expression_shifts(sh, gsd=gs);
+gs_plain = tl.expression_shifts(adata, plain, n_permutations=N_PERM)
+sh_plain = tl.expression_shifts(adata, plain, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
+fig, axs = plt.subplots(1, 2, figsize=(15, 6))
+pl.expression_shifts(sh_plain, gsd=gs_plain, show_genes=False, title="unadjusted: ~ condition", ax=axs[0], show=False)
+pl.expression_shifts(sh, gsd=gs, show_genes=False, title=f"adjusted: {FORMULA}", ax=axs[1]);
 ```
 
 
     
-![png](sle_cacoa_files/output_37_0.png)
+![png](sle_cacoa_files/output_35_0.png)
     
 
 
-All seven major populations shift (adjusted p 0.0014), and so do the proliferating cells; the plasmablasts and plasmacytoid
-dendritic cells do not (0.3), and they, like the proliferating cells, have too few donors with 10 or more cells for a magnitude.
-The classical monocytes and CD4 T cells shift most (0.17), the conventional dendritic cells and NK cells least (0.07).
+All seven major populations shift under both models, the classical monocytes and CD4 T cells most, the conventional dendritic
+cells and NK cells least. The adjustment shrinks the magnitudes somewhat. The plasmacytoid dendritic cells shift only without
+adjustment, from a handful of donors with enough cells.
 
 The genes behind the shifts of the cell types that change most:
 
@@ -478,7 +389,7 @@ pl.shift_genes(gs);
 
 
     
-![png](sle_cacoa_files/output_40_0.png)
+![png](sle_cacoa_files/output_38_0.png)
     
 
 
@@ -491,12 +402,11 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](sle_cacoa_files/output_42_0.png)
+![png](sle_cacoa_files/output_40_0.png)
     
 
 
-They do, in all seven populations, most in the CD4 T cells: beyond the common shift, the patients vary more among
-themselves.
+They do, in all seven populations, most in the CD4 T cells. The classical monocytes in detail:
 
 
 ```python
@@ -505,28 +415,33 @@ pl.shift_detail(sh, "cM", meta);
 
 
     
-![png](sle_cacoa_files/output_44_0.png)
+![png](sle_cacoa_files/output_42_0.png)
     
 
 
 ### Cluster-free
 
+The expression-shift map under both models (adjusted z-scores):
+
 
 ```python
 sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
-pl.shift_map(adata, sm);
+sm_plain = tl.shift_map(adata, plain, n_permutations=N_PERM, n_cores=N_CORES)
+fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
+pl.shift_map(adata, sm_plain, panels=("z_adj",), ax=[axs[0]], titles=["unadjusted: ~ condition"], show=False)
+pl.shift_map(adata, sm, panels=("z_adj",), group_key=None, ax=[axs[1]], titles=[f"adjusted: {FORMULA}"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_46_0.png)
+![png](sle_cacoa_files/output_44_0.png)
     
 
 
-The shift map calls nearly every cell: the expression change of SLE reaches every population, so the map adds no
-localization beyond the cell-type test here.
+The shift map finds significant changes in nearly every cell under both models: the expression change of SLE reaches every
+population, with or without adjustment.
 
-Per cell type, the group test of each map: the density map, then the shift map.
+Per cell type, a group-level test of each map (adjusted model): the density map, then the shift map.
 
 
 ```python
@@ -536,19 +451,61 @@ pl.map_summary_plot(adata, sm);
 
 
     
-![png](sle_cacoa_files/output_49_0.png)
+![png](sle_cacoa_files/output_47_0.png)
     
 
 
 
     
-![png](sle_cacoa_files/output_49_1.png)
+![png](sle_cacoa_files/output_47_1.png)
     
 
 
 The shift summaries are significant for every population. The density summaries largely repeat the composition and differ
 from it for the CD8 T cells (density lost, loading not significant) and the NK cells (depleted in the composition, no significant
 density change).
+
+## Which results depend on the model
+
+The sensitivity analysis refits the result under alternative adjustment sets: without covariates, without each adjusting
+covariate, without the grouping term, with each covariate the screen flags (the median UMI count, sex) and with both (199
+permutations per model).
+
+
+```python
+models = {"unadjusted": "~ condition + (1 | cohort)", "current": FORMULA, "minus age": "~ condition + ethnicity + (1 | cohort)",
+          "minus ethnicity": "~ condition + age + (1 | cohort)", "minus (1 | cohort)": "~ condition + age + ethnicity",
+          "plus median.umi": "~ condition + age + ethnicity + median.umi + (1 | cohort)",
+          "plus sex": "~ condition + age + ethnicity + sex + (1 | cohort)",
+          "all screened": "~ condition + age + ethnicity + median.umi + sex + (1 | cohort)"}   # R's automatic set (checkSensitivity())
+sens = tl.check_sensitivity(adata, model, formulas=models, n_permutations=199, current=sh, current_gsd=gs)
+pl.sensitivity(sens);
+```
+
+
+    
+![png](sle_cacoa_files/output_51_0.png)
+    
+
+
+The seven major populations are significant in all eight models, with magnitudes in a narrow range: both conditions are
+present in three of the four cohorts, so the cohort changes little for SLE against healthy donors. The same for the composition:
+
+
+```python
+csens = tl.check_composition_sensitivity(adata, model, formulas=models, n_permutations=199, current=comp)
+pl.sensitivity(csens);
+```
+
+
+    
+![png](sle_cacoa_files/output_53_0.png)
+    
+
+
+Five cell types are significant in all eight models. The pDC depletion is significant only without the grouping term (`minus (1
+| cohort)`, as in the unadjusted model): it arises only when the condition is permuted across cohorts; the NK depletion holds in
+every model except the one without age; the cDC depletion only without ancestry or without covariates.
 
 ## Differential expression and its function
 
@@ -558,187 +515,12 @@ correlation per cell type, estimated from its genes).
 
 ```python
 de = tl.de_per_cell_type(adata, model, method="limma-voom")
-de.results["cM"].head(10)
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>Gene</th>
-      <th>log2FoldChange</th>
-      <th>AveExpr</th>
-      <th>stat</th>
-      <th>pvalue</th>
-      <th>padj</th>
-      <th>Z</th>
-      <th>Za</th>
-      <th>CellFrac</th>
-      <th>SampleFrac</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>0</th>
-      <td>EIF4B</td>
-      <td>-0.717685</td>
-      <td>7.048577</td>
-      <td>-8.703922</td>
-      <td>3.455824e-16</td>
-      <td>1.015948e-12</td>
-      <td>-8.156252</td>
-      <td>-7.128329</td>
-      <td>0.255304</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>1</th>
-      <td>EPSTI1</td>
-      <td>1.774150</td>
-      <td>6.681632</td>
-      <td>8.648934</td>
-      <td>5.035678e-16</td>
-      <td>1.015948e-12</td>
-      <td>8.110633</td>
-      <td>7.128329</td>
-      <td>0.269699</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>2</th>
-      <td>BST2</td>
-      <td>0.680707</td>
-      <td>7.996020</td>
-      <td>8.457142</td>
-      <td>1.853380e-15</td>
-      <td>2.492796e-12</td>
-      <td>7.950782</td>
-      <td>7.003706</td>
-      <td>0.446388</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>3</th>
-      <td>IFITM3</td>
-      <td>1.758378</td>
-      <td>9.331744</td>
-      <td>8.413393</td>
-      <td>2.489292e-15</td>
-      <td>2.511073e-12</td>
-      <td>7.914159</td>
-      <td>7.002683</td>
-      <td>0.633906</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>4</th>
-      <td>ANXA2</td>
-      <td>0.369274</td>
-      <td>9.066924</td>
-      <td>8.363827</td>
-      <td>3.473610e-15</td>
-      <td>2.803203e-12</td>
-      <td>7.872595</td>
-      <td>6.987253</td>
-      <td>0.635767</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>5</th>
-      <td>CHMP5</td>
-      <td>0.780200</td>
-      <td>6.452139</td>
-      <td>8.322090</td>
-      <td>4.594726e-15</td>
-      <td>3.089953e-12</td>
-      <td>7.837536</td>
-      <td>6.973571</td>
-      <td>0.195477</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>6</th>
-      <td>LAP3</td>
-      <td>0.981458</td>
-      <td>7.131670</td>
-      <td>8.218389</td>
-      <td>9.175027e-15</td>
-      <td>5.242554e-12</td>
-      <td>7.750197</td>
-      <td>6.898849</td>
-      <td>0.285877</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>7</th>
-      <td>MT2A</td>
-      <td>1.221758</td>
-      <td>9.150796</td>
-      <td>8.199603</td>
-      <td>1.039416e-14</td>
-      <td>5.242554e-12</td>
-      <td>7.734339</td>
-      <td>6.898849</td>
-      <td>0.574467</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>8</th>
-      <td>IRF7</td>
-      <td>1.191243</td>
-      <td>6.219212</td>
-      <td>8.124401</td>
-      <td>1.709928e-14</td>
-      <td>7.666176e-12</td>
-      <td>7.670751</td>
-      <td>6.844652</td>
-      <td>0.187544</td>
-      <td>1.0</td>
-    </tr>
-    <tr>
-      <th>9</th>
-      <td>LY6E</td>
-      <td>1.497245</td>
-      <td>8.806107</td>
-      <td>8.053629</td>
-      <td>2.725103e-14</td>
-      <td>1.099579e-11</td>
-      <td>7.610750</td>
-      <td>6.792826</td>
-      <td>0.585605</td>
-      <td>1.0</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
-
-
-
-```python
 pl.de_counts(de);
 ```
 
 
     
-![png](sle_cacoa_files/output_53_0.png)
+![png](sle_cacoa_files/output_56_0.png)
     
 
 
@@ -749,7 +531,7 @@ pl.volcano(de, "cM");
 
 
     
-![png](sle_cacoa_files/output_54_0.png)
+![png](sle_cacoa_files/output_57_0.png)
     
 
 
@@ -768,7 +550,7 @@ pl.enrichment(enr);
 
 
     
-![png](sle_cacoa_files/output_57_0.png)
+![png](sle_cacoa_files/output_60_0.png)
     
 
 
@@ -810,81 +592,81 @@ t[t["NES"] > 0].sort_values(["padj", "NES"], ascending=[True, False]).head(15)[[
   </thead>
   <tbody>
     <tr>
-      <th>91</th>
-      <td>GOBP_DEFENSE_RESPONSE_TO_VIRUS</td>
-      <td>124</td>
-      <td>2.795738</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>164</th>
-      <td>GOBP_NEGATIVE_REGULATION_OF_VIRAL_GENOME_REPLI...</td>
-      <td>31</td>
-      <td>2.766837</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>97</th>
-      <td>GOBP_NEGATIVE_REGULATION_OF_VIRAL_PROCESS</td>
-      <td>44</td>
-      <td>2.738708</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>102</th>
-      <td>GOBP_RESPONSE_TO_VIRUS</td>
-      <td>166</td>
-      <td>2.632296</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>139</th>
-      <td>GOBP_RESPONSE_TO_TYPE_II_INTERFERON</td>
-      <td>62</td>
-      <td>2.556266</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>116</th>
-      <td>GOBP_RESPONSE_TO_TYPE_I_INTERFERON</td>
-      <td>43</td>
-      <td>2.477407</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>107</th>
-      <td>GOBP_REGULATION_OF_VIRAL_GENOME_REPLICATION</td>
-      <td>47</td>
-      <td>2.466821</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>125</th>
-      <td>GOBP_REGULATION_OF_VIRAL_PROCESS</td>
-      <td>79</td>
-      <td>2.448280</td>
-      <td>0.000000</td>
-    </tr>
-    <tr>
-      <th>80</th>
-      <td>GOBP_NEGATIVE_REGULATION_OF_INNATE_IMMUNE_RESP...</td>
-      <td>40</td>
-      <td>2.441659</td>
-      <td>0.000000</td>
+      <th>86</th>
+      <td>GOBP_INTERFERON_MEDIATED_SIGNALING_PATHWAY</td>
+      <td>49</td>
+      <td>2.397037</td>
+      <td>0.000095</td>
     </tr>
     <tr>
       <th>138</th>
       <td>GOBP_ANTIGEN_PROCESSING_AND_PRESENTATION</td>
       <td>63</td>
       <td>2.408688</td>
-      <td>0.000000</td>
+      <td>0.000104</td>
     </tr>
     <tr>
-      <th>86</th>
-      <td>GOBP_INTERFERON_MEDIATED_SIGNALING_PATHWAY</td>
-      <td>49</td>
-      <td>2.397037</td>
-      <td>0.000000</td>
+      <th>80</th>
+      <td>GOBP_NEGATIVE_REGULATION_OF_INNATE_IMMUNE_RESP...</td>
+      <td>40</td>
+      <td>2.441659</td>
+      <td>0.000116</td>
+    </tr>
+    <tr>
+      <th>125</th>
+      <td>GOBP_REGULATION_OF_VIRAL_PROCESS</td>
+      <td>79</td>
+      <td>2.448280</td>
+      <td>0.000130</td>
+    </tr>
+    <tr>
+      <th>107</th>
+      <td>GOBP_REGULATION_OF_VIRAL_GENOME_REPLICATION</td>
+      <td>47</td>
+      <td>2.466821</td>
+      <td>0.000149</td>
+    </tr>
+    <tr>
+      <th>116</th>
+      <td>GOBP_RESPONSE_TO_TYPE_I_INTERFERON</td>
+      <td>43</td>
+      <td>2.477407</td>
+      <td>0.000174</td>
+    </tr>
+    <tr>
+      <th>139</th>
+      <td>GOBP_RESPONSE_TO_TYPE_II_INTERFERON</td>
+      <td>62</td>
+      <td>2.556266</td>
+      <td>0.000209</td>
+    </tr>
+    <tr>
+      <th>102</th>
+      <td>GOBP_RESPONSE_TO_VIRUS</td>
+      <td>166</td>
+      <td>2.632296</td>
+      <td>0.000261</td>
+    </tr>
+    <tr>
+      <th>97</th>
+      <td>GOBP_NEGATIVE_REGULATION_OF_VIRAL_PROCESS</td>
+      <td>44</td>
+      <td>2.738708</td>
+      <td>0.000348</td>
+    </tr>
+    <tr>
+      <th>164</th>
+      <td>GOBP_NEGATIVE_REGULATION_OF_VIRAL_GENOME_REPLI...</td>
+      <td>31</td>
+      <td>2.766837</td>
+      <td>0.000521</td>
+    </tr>
+    <tr>
+      <th>91</th>
+      <td>GOBP_DEFENSE_RESPONSE_TO_VIRUS</td>
+      <td>124</td>
+      <td>2.795738</td>
+      <td>0.001043</td>
     </tr>
     <tr>
       <th>130</th>
@@ -919,104 +701,6 @@ t[t["NES"] > 0].sort_values(["padj", "NES"], ascending=[True, False]).head(15)[[
 </div>
 
 
-
-## What the covariates change
-
-The same contrast without covariates and without the grouping term:
-
-
-```python
-comp_plain = tl.composition(adata, "~ condition", "condition", sample_meta=meta, n_randomizations=N_PERM)
-gs_plain = tl.expression_shifts(adata, "~ condition", "condition", sample_meta=meta, n_permutations=N_PERM)
-sh_plain = tl.expression_shifts(adata, "~ condition", "condition", sample_meta=meta, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-for c, title in [(comp_plain, "~ condition"), (comp, FORMULA)]:
-    print(title); pl.composition(c)
-```
-
-    ~ condition
-
-
-
-    
-![png](sle_cacoa_files/output_61_1.png)
-    
-
-
-    ~ condition + age + ethnicity + (1 | cohort)
-
-
-
-    
-![png](sle_cacoa_files/output_61_3.png)
-    
-
-
-
-```python
-for s, g, title in [(sh_plain, gs_plain, "~ condition"), (sh, gs, FORMULA)]:
-    print(title); pl.expression_shifts(s, gsd=g)
-```
-
-    ~ condition
-
-
-
-    
-![png](sle_cacoa_files/output_62_1.png)
-    
-
-
-    ~ condition + age + ethnicity + (1 | cohort)
-
-
-
-    
-![png](sle_cacoa_files/output_62_3.png)
-    
-
-
-Without covariates the plasmacytoid dendritic cells are depleted and their expression shifts; with them neither passes. The
-other results hold, and the shift magnitudes shrink by 5-20 % with the adjustment.
-
-The sensitivity analysis refits the result under alternative adjustment sets: without covariates, without each adjusting
-covariate, without the grouping term, with each covariate the screen flags (the median UMI count, sex) and with both (199
-relabelings per model).
-
-
-```python
-models = {"unadjusted": "~ condition + (1 | cohort)", "current": FORMULA, "minus age": "~ condition + ethnicity + (1 | cohort)",
-          "minus ethnicity": "~ condition + age + (1 | cohort)", "minus (1 | cohort)": "~ condition + age + ethnicity",
-          "plus median.umi": "~ condition + age + ethnicity + median.umi + (1 | cohort)",
-          "plus sex": "~ condition + age + ethnicity + sex + (1 | cohort)",
-          "all screened": "~ condition + age + ethnicity + median.umi + sex + (1 | cohort)"}   # R's automatic set (checkSensitivity())
-sens = tl.check_sensitivity(adata, model, formulas=models, n_permutations=199, current=sh, current_gsd=gs)
-pl.sensitivity(sens);
-```
-
-
-    
-![png](sle_cacoa_files/output_65_0.png)
-    
-
-
-The seven major populations are significant in all eight models, with magnitudes in a narrow range: for SLE against healthy
-donors the cohort changes little, because both conditions are present in three of the four cohorts.
-
-
-```python
-csens = tl.check_composition_sensitivity(adata, model, formulas=models, n_permutations=199, current=comp)
-pl.sensitivity(csens);
-```
-
-
-    
-![png](sle_cacoa_files/output_67_0.png)
-    
-
-
-Five cell types are significant in all eight models. The pDC depletion is significant only without the grouping term
-(`minus (1 | cohort)`) and lies within the band of shuffled labels otherwise; the NK depletion holds in every model except the one
-without age; the cDC depletion only without ancestry or without covariates.
 
 ## Flare against managed disease
 
@@ -1095,7 +779,7 @@ pd.crosstab(meta["disease_state"], meta["cohort"])
 
 
 All 13 flare samples were processed in cohort `C3`, which holds a single managed patient; the other managed patients are in
-`C2` and `C4`. With the cohort as a grouping term, the model report says what is left to relabel:
+`C2` and `C4`. Here we set the contrast with the cohort as a grouping term and read the model report:
 
 
 ```python
@@ -1113,13 +797,15 @@ tl.set_model(ad_p, "~ disease_state + age + ethnicity + (1 | cohort)", "disease_
     Test: disease_state: flare vs managed  (reference 'managed': given)
            adjusted for age, ethnicity; permutations: block within 8 strata (5 distinct); 5 of 159 samples can change their value; smallest p-value 0.2
            shift > 0: flare samples differ from managed samples in a common direction, beyond within-group variability
-    Samples: 159 used.   Issues: 1 warning, 1 note
+    Samples: 159 used.   Issues: 2 warnings, 2 notes
       warning: only 5 distinct permutations; the smallest attainable p-value is 0.2 -> fewer strata (grouping terms), or more samples
       note: 'cohort': 2 of 3 levels hold one value of 'disease_state'; their samples keep it in every relabeling (5 of 159 samples can change their value)
+      note: continuous covariate(s) age with grouping variable(s) cohort: the rows of the design are exchanged within the groups (the covariate moves with the tested variable; approximate)
+      warning: test 'disease_state': 88 of 146 'managed' samples have 'age' outside the range of 'flare' (22-40): adjusted for 'age', the disease_state effect there rests on a fitted trend of 'age' beyond the values observed in 'flare' -> compare with the samples in the common range of 'age'
 
 
 
-5 of the 159 patients can change their value, there are 5 distinct relabelings, and the smallest attainable p-value is 0.2:
+5 of the 159 patients can change their value, there are 5 distinct permutations, and the smallest attainable p-value is 0.2:
 nothing can be tested, and the model report says so before any analysis is run.
 
 
@@ -1130,7 +816,7 @@ pl.sample_map(Dp, meta_p, color_by="cohort", shape_by="disease_state", title="pa
 
 
     
-![png](sle_cacoa_files/output_74_0.png)
+![png](sle_cacoa_files/output_68_0.png)
     
 
 
@@ -1138,7 +824,7 @@ The flare samples (all in `C3`) lie in one region of the map, next to the manage
 tell whether the cohort or the disease state separates them.
 
 Without the grouping term the contrast can be tested, but whatever differs between cohort `C3` and the others becomes part of
-the flare effect:
+the flare effect. The composition and the shifts of that model:
 
 
 ```python
@@ -1151,21 +837,21 @@ pl.composition(comp_f, center="none"); pl.expression_shifts(sh_f, gsd=gs_f);
 
 
     
-![png](sle_cacoa_files/output_77_0.png)
+![png](sle_cacoa_files/output_71_0.png)
     
 
 
 
     
-![png](sle_cacoa_files/output_77_1.png)
+![png](sle_cacoa_files/output_71_1.png)
     
 
 
 Without the cohort, flare and managed disease differ in the expression of every major population, with larger normalized
 shifts (0.13-0.24) than between SLE and healthy donors; in the composition only the conventional dendritic cells are depleted.
 
-Whether these differences belong to the flare or to the cohort can be checked on the healthy donors, who have no disease
-state: the healthy donors of `C3` against those of the other cohorts, with the same covariates.
+The healthy donors, who have no disease state, show what the cohort alone does. Here we compare the healthy donors of `C3`
+with those of the other cohorts, with the same covariates:
 
 
 ```python
@@ -1181,13 +867,13 @@ pl.composition(comp_h, center="none"); pl.expression_shifts(sh_h, gsd=gs_h);
 
 
     
-![png](sle_cacoa_files/output_80_0.png)
+![png](sle_cacoa_files/output_74_0.png)
     
 
 
 
     
-![png](sle_cacoa_files/output_80_1.png)
+![png](sle_cacoa_files/output_74_1.png)
     
 
 
@@ -1207,12 +893,15 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](sle_cacoa_files/output_83_0.png)
+![png](sle_cacoa_files/output_77_0.png)
     
 
 
-The fit diagnostics: each donor's residual in each cell type and its influence on the estimate, for the shifts and the
-composition.
+The fit diagnostics place each donor relative to the model's fit (left: for the shifts, the distance of its profile from its
+fitted position relative to a typical donor, log2; right: its influence on the estimate). What to look for: donors of one group
+systematically above zero are more dispersed than the model's typical donor, below zero more homogeneous. A difference by
+condition is the dispersion effect seen above; a difference by a variable outside the model points to structure the model does
+not explain. Rows are ordered by the condition:
 
 
 ```python
@@ -1221,9 +910,16 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](sle_cacoa_files/output_85_0.png)
+![png](sle_cacoa_files/output_79_0.png)
     
 
+
+The patients (red bar) sit above zero and the healthy donors (blue bar) below in most cell types, most clearly in the CD4 and CD8
+T cells and the classical monocytes: the patients are more dispersed, which is the dispersion effect found above. No donor
+changes a shift by a standard error (right).
+
+For the composition, the studentized residual of each cell type's log ratio; values beyond 3 mark donors whose proportion the
+model does not anticipate:
 
 
 ```python
@@ -1232,14 +928,14 @@ pl.fit_diagnostics(comp, meta);
 
 
     
-![png](sle_cacoa_files/output_86_0.png)
+![png](sle_cacoa_files/output_82_0.png)
     
 
 
-No donor changes a shift or a loading by a standard error.
+No donor changes a loading by a standard error.
 
-The donor distances left after the model's fixed part (condition, age, ancestry) is removed, colored by what the model leaves
-out:
+The donor distances left after the model's fixed part (condition, age, ancestry) is removed, colored by variables not included
+in the model:
 
 
 ```python
@@ -1250,49 +946,32 @@ for col in ["cohort", "sex", "disease_state"]:
 
 
     
-![png](sle_cacoa_files/output_89_0.png)
+![png](sle_cacoa_files/output_85_0.png)
     
 
 
 
     
-![png](sle_cacoa_files/output_89_1.png)
+![png](sle_cacoa_files/output_85_1.png)
     
 
 
 
     
-![png](sle_cacoa_files/output_89_2.png)
+![png](sle_cacoa_files/output_85_2.png)
     
 
 
 ## Summary
 
-- SLE against healthy donors, adjusted for age and ancestry and relabeled within processing cohorts: the classical monocytes and
-  proliferating cells expand, the CD4 T, B and NK cells contract, and all seven major populations shift in expression, the
-  classical monocytes and CD4 T cells most. The patients are also more heterogeneous than the healthy donors.
+- SLE against healthy donors: the classical monocytes and proliferating cells expand, the CD4 T, B and NK cells contract, and all
+  seven major populations shift in expression, the classical monocytes and CD4 T cells most. The patients are also more
+  heterogeneous than the healthy donors.
+- The unadjusted and the adjusted model agree on all of this. They differ in the plasmacytoid dendritic cells, whose depletion and
+  shift appear only when the condition is permuted across processing cohorts.
 - The DE behind the shifts is led by the interferon response in every population; translation and ribosome biogenesis go down.
 - The processing cohort is the largest structured source of variation in the expression, but both conditions are present in three
-  of the four cohorts, and ignoring it changes little for SLE against healthy donors.
-- The model matters for the plasmacytoid dendritic cells: their depletion is significant only when the condition is relabeled
-  across cohorts, and their shift only without covariates.
+  of the four cohorts, so it changes little for SLE against healthy donors.
 - Flare against managed disease cannot be separated from the processing cohort: with the cohort as a grouping term nothing can be
-  tested (5 relabelings), and without it the expression differences are as broad as those the cohort alone produces among healthy
+  tested (5 permutations), and without it the expression differences are as broad as those the cohort alone produces among healthy
   donors.
-
-
-```python
-import importlib.metadata as im
-{m: im.version(m) for m in ["cacoa", "numpy", "pandas", "scipy", "anndata"]}
-```
-
-
-
-
-    {'cacoa': '0.0.1',
-     'numpy': '2.5.5',
-     'pandas': '3.1.1',
-     'scipy': '1.18.1',
-     'anndata': '0.13.4'}
-
-
