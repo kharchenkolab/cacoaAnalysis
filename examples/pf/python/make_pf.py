@@ -22,7 +22,8 @@ What this notebook shows beyond the quick start:
 - the dependence of the **cluster-free maps on the cell graph**: the density map on the preprint's alignment graph and on a
   Harmony graph of the same cells;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.""")
-nb.code(f"""import anndata
+nb.code(f"""%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
+import anndata
 import pandas as pd
 import matplotlib.pyplot as plt
 from cacoa import tl, pl
@@ -65,11 +66,10 @@ nb.code("""parts = tl.variance_partition(adata, ["Diagnosis", "Processing_site",
 pl.variance_partition(parts);""")
 nb.md("""The sample maps (MDS of the sample distances) for one cell type, all cell types together, and the composition:""")
 nb.code("""D_tat2 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="Transitional AT2")
-pl.sample_map(D_tat2, meta, color_by="Processing_site", shape_by="Diagnosis", title="Transitional AT2");""")
-nb.code("""D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="Diagnosis", shape_by="Processing_site", title="all cell types");""")
-nb.code("""Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="Diagnosis", shape_by="Processing_site", title="composition");""")
+D = tl.sample_space(adata, "expression", sample_meta=meta)
+Dc = tl.sample_space(adata, "composition", sample_meta=meta)
+pl.sample_map([D_tat2, D, Dc], meta, color_by=["Processing_site", "Diagnosis", "Diagnosis"], shape_by=["Diagnosis", "Processing_site", "Processing_site"],
+              title=["Transitional AT2", "all cell types", "composition"]);""")
 nb.md("""Colored by age, the samples order along the same axis as the diagnosis:""")
 nb.code("""pl.sample_map(D, meta, color_by="Age", shape_by="Diagnosis", title="all cell types");""")
 nb.md("""Metadata separation tests every usable column of the sample table on the distances combined over all cell types:""")
@@ -92,9 +92,7 @@ nb.md("""## Composition
 Here we estimate the change of each cell type's proportion without and with adjustment for the processing site:""")
 nb.code("""comp = tl.composition(adata, model, n_randomizations=N_PERM)
 comp_site = tl.composition(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, n_randomizations=N_PERM)""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(15, 10))
-pl.composition(comp, title="~ Diagnosis", ax=axs[0], show=False)
-pl.composition(comp_site, title="~ Diagnosis + Processing_site", ax=axs[1]);""")
+nb.code("""pl.composition([comp, comp_site], title=["~ Diagnosis", "~ Diagnosis + Processing_site"]);""")
 nb.md("""The basal, `SCGB3A2+` and aberrant basaloid `KRT5-/KRT17+` cells expand in IPF, the AT1 and transitional AT2 cells contract.
 Adjusting for the site changes neither the loadings nor which cell types are significant.
 
@@ -118,11 +116,8 @@ same cells (`graph_key`, `basis`), without and with adjustment for the processin
 nb.code("""dm_h = tl.density_map(adata, model, graph_key="connectivities_harmony", n_permutations=N_PERM, n_cores=N_CORES)
 dm_h_site = tl.density_map(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, graph_key="connectivities_harmony",
                            n_permutations=N_PERM, n_cores=N_CORES)""")
-nb.code("""fig, axs = plt.subplots(1, 3, figsize=(18, 5.5))
-pl.density_map(adata, dm, panels=("z_adj",), ax=axs[0], titles=["Conos graph, ~ Diagnosis"], show=False)
-pl.density_map(adata, dm_h, panels=("z_adj",), basis="X_umap_harmony", ax=axs[1], titles=["Harmony graph, ~ Diagnosis"], show=False)
-pl.density_map(adata, dm_h_site, panels=("z_adj",), basis="X_umap_harmony", group_key=None, ax=axs[2],
-               titles=["Harmony graph, ~ Diagnosis + Processing_site"]);""")
+nb.code("""pl.density_map(adata, [dm, dm_h, dm_h_site], panels="z_adj", basis=["X_umap", "X_umap_harmony", "X_umap_harmony"],
+               titles=["Conos graph, ~ Diagnosis", "Harmony graph, ~ Diagnosis", "Harmony graph, ~ Diagnosis + Processing_site"]);""")
 nb.md("""On the Harmony graph the map detects a significant region of the basal, `KRT5-/KRT17+` and `SCGB3A2+` cells, in agreement with the
 composition; the site adjustment leaves these regions significant.""")
 
@@ -138,9 +133,7 @@ gs_site = tl.expression_shifts(adata, "~ Diagnosis + Processing_site", "Diagnosi
 sh_site = tl.expression_shifts(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, statistic="distance",
                                n_permutations=N_PERM, min_samp_per_level=2)""")
 nb.code("""pl.expression_shifts(sh, gsd=gs);""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(16, 8))
-pl.expression_shifts(sh, gsd=gs, show_genes=False, title="~ Diagnosis", ax=axs[0], show=False)
-pl.expression_shifts(sh_site, gsd=gs_site, show_genes=False, title="~ Diagnosis + Processing_site", ax=axs[1]);""")
+nb.code("""pl.expression_shifts([sh, sh_site], gsd=[gs, gs_site], title=["~ Diagnosis", "~ Diagnosis + Processing_site"]);""")
 nb.md("""Most epithelial populations and the endothelium shift, the lymphocytes do not; the site-adjusted fit gives the same order.
 The genes behind the largest shifts (dots: changed at a gene-level FDR of 10 %, size |z|, color the log2 fold change):""")
 nb.code("""pl.shift_genes(gs);""")
@@ -155,13 +148,10 @@ programs below, and with the site-adjusted model:""")
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
 sm_site = tl.shift_map(adata, "~ Diagnosis + Processing_site", "Diagnosis", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)""")
 nb.code("""pl.shift_map(adata, sm);""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
-pl.shift_map(adata, sm, panels=("z_adj",), ax=axs[0], titles=["~ Diagnosis"], show=False)
-pl.shift_map(adata, sm_site, panels=("z_adj",), group_key=None, ax=axs[1], titles=["~ Diagnosis + Processing_site"]);""")
+nb.code("""pl.shift_map(adata, [sm, sm_site], panels="z_adj", titles=["~ Diagnosis", "~ Diagnosis + Processing_site"]);""")
 nb.md("""The map agrees with the cluster-based result and extends it to the `KRT5-/KRT17+` cells and the disease-associated fibroblast
 states, untestable per cell type; the site adjustment does not change it. Per cell type, the group test of each map:""")
-nb.code("""pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);""")
+nb.code("""pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);""")
 nb.md("""#### Gene programs
 
 Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
@@ -213,8 +203,7 @@ nb.code("""pl.fit_diagnostics(comp, meta, variable="Processing_site");""")
 nb.md("""For the composition the residuals are scattered without a site pattern. The sample distances left after the diagnosis is
 removed, colored by covariates not included in the model:""")
 nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["Diagnosis"])
-for col in ["Processing_site", "Tobacco", "Age"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="Diagnosis", title="residual after the model", adjusted=["Diagnosis"])""")
+pl.sample_map([D_res] * 3, meta, color_by=["Processing_site", "Tobacco", "Age"], shape_by="Diagnosis", title="residual after the model", adjusted=["Diagnosis"]);""")
 
 nb.md("""### Other models
 

@@ -22,7 +22,8 @@ What this notebook shows beyond the quick start:
 - populations present in one condition only (the tumor-specific keratinocytes), left out of the composition test;
 - the expression-shift map on two cell graphs;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.""")
-nb.code(f"""import anndata
+nb.code(f"""%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
+import anndata
 import pandas as pd
 import matplotlib.pyplot as plt
 from cacoa import tl, pl
@@ -52,9 +53,8 @@ pl.metadata_separation(sep);""")
 nb.md("""Once the condition is accounted for, the patient explains about as much of the between-sample variation as the condition in most
 cell types. On the sample maps the condition separates the arms along the first axis:""")
 nb.code("""D_kc = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="KC_Diff")
-pl.sample_map(D_kc, meta, color_by="patient", shape_by="condition", title="KC_Diff");""")
-nb.code("""D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="patient", shape_by="condition", title="all cell types");""")
+D = tl.sample_space(adata, "expression", sample_meta=meta)
+pl.sample_map([D_kc, D], meta, color_by="patient", shape_by="condition", title=["KC_Diff", "all cell types"]);""")
 
 nb.md("""### Setting the model
 
@@ -73,10 +73,7 @@ without the pairing, with permutation within patients, and with a random interce
 nb.code("""comp = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK")
 comp_unpaired = tl.composition(adata, "~ condition", "condition", sample_meta=meta, n_randomizations=N_PERM, exclude_types="TSK")
 comp_random = tl.composition(adata, model, n_randomizations=N_PERM, exclude_types="TSK", random_baseline=True)""")
-nb.code("""fig, axs = plt.subplots(1, 3, figsize=(18, 7))
-pl.composition(comp_unpaired, title="unpaired: ~ condition", ax=axs[0], show=False)
-pl.composition(comp, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
-pl.composition(comp_random, title="random intercept per patient", ax=axs[2]);""")
+nb.code("""pl.composition([comp_unpaired, comp, comp_random], title=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "random intercept per patient"]);""")
 nb.md("""The loadings hardly change; what changes is how far they stand out from the permutation null. Comparing samples within
 patients removes the patient differences: 2 cell types pass without the pairing, 7 with permutation within patients. With the
 random intercept the loadings are the same, but here the adjusted p-values stay just above 0.05 (R's random-intercept fit finds
@@ -93,9 +90,7 @@ Here we compute the density map with the paired and the unpaired model:""")
 nb.code("""dm = tl.density_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
 dm_unpaired = tl.density_map(adata, "~ condition", "condition", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)""")
 nb.code("""pl.density_map(adata, dm);""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
-pl.density_map(adata, dm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
-pl.density_map(adata, dm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);""")
+nb.code("""pl.density_map(adata, [dm_unpaired, dm], panels="z_adj", titles=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)"]);""")
 
 nb.md("""## Expression shifts
 
@@ -109,10 +104,9 @@ alt_gs = {k: tl.expression_shifts(adata, f, "condition", sample_meta=meta, n_per
 alt_sh = {k: tl.expression_shifts(adata, f, "condition", sample_meta=meta, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
           for k, f in alt.items()}""")
 nb.code("""pl.expression_shifts(sh, gsd=gs);""")
-nb.code("""fig, axs = plt.subplots(1, 3, figsize=(26, 6.5))
-pl.expression_shifts(alt_sh["unpaired: ~ condition"], gsd=alt_gs["unpaired: ~ condition"], show_genes=False, title="unpaired: ~ condition", ax=axs[0], show=False)
-pl.expression_shifts(sh, gsd=gs, show_genes=False, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
-pl.expression_shifts(alt_sh["patient as a factor"], gsd=alt_gs["patient as a factor"], show_genes=False, title="patient as a factor", ax=axs[2]);""")
+nb.code("""pl.expression_shifts([alt_sh["unpaired: ~ condition"], sh, alt_sh["patient as a factor"]],
+                     gsd=[alt_gs["unpaired: ~ condition"], gs, alt_gs["patient as a factor"]],
+                     title=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "patient as a factor"]);""")
 nb.md("""The grouping term only restricts the permutations, so the shifts are those of the unpaired model; what changes is the p-values.
 Permuting within patients allows far fewer distinct permutations, so the smallest attainable p-value rises (adjusted 0.014-0.019
 against 0.0018 unpaired) and the MDSC fall below the threshold: the paired analysis gains validity rather than power. The patient as a fitted factor
@@ -129,9 +123,7 @@ programs below, and with the unpaired model:""")
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
 sm_unpaired = tl.shift_map(adata, "~ condition", "condition", sample_meta=meta, n_permutations=N_PERM, n_cores=N_CORES)""")
 nb.code("""pl.shift_map(adata, sm);""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
-pl.shift_map(adata, sm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
-pl.shift_map(adata, sm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);""")
+nb.code("""pl.shift_map(adata, [sm_unpaired, sm], panels="z_adj", titles=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)"]);""")
 nb.md("""#### The map on another graph
 
 Here we compute the same map on the Harmony graph of the same cells (`graph_key`, `basis`):""")
@@ -139,9 +131,7 @@ nb.code("""sm_h = tl.shift_map(adata, model, graph_key="connectivities_harmony",
 pl.shift_map(adata, sm_h, basis="X_umap_harmony");""")
 nb.md("""Per cell type, the group test of each map: the density map and the shift map on the preprint's graph, then the shift map on
 the Harmony graph.""")
-nb.code("""pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
-pl.map_summary_plot(adata, sm_h);""")
+nb.code("""pl.map_summary_plot(adata, [dm, sm, sm_h], title=["density map", "expression-shift map", "shift map, Harmony graph"]);""")
 nb.md("""#### Gene programs
 
 Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
@@ -196,8 +186,7 @@ melanocyte shift rests mostly on one tumor (P2's).""")
 nb.code("""pl.fit_diagnostics(comp, meta, variable="median.umi");""")
 nb.md("""The sample distances left after the condition is removed, colored by the technical summaries:""")
 nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
-for col in ["median.umi", "n.cells"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])""")
+pl.sample_map([D_res] * 2, meta, color_by=["median.umi", "n.cells"], shape_by="condition", title="residual after the model", adjusted=["condition"]);""")
 
 nb.md("""### Other models
 

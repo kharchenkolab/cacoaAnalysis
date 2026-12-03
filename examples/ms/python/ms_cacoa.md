@@ -15,11 +15,12 @@ What this notebook shows beyond the quick start:
 
 
 ```python
+%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
 import anndata
 import numpy as np
 import pandas as pd
 from cacoa import tl, pl
-N_CORES, N_PERM = 4, 999
+N_CORES, N_PERM = 16, 999
 ```
 
 ## Initialization
@@ -392,7 +393,7 @@ pl.embeddings(adata, ["cell_type", "diagnosis"], titles=["cell type", "diagnosis
 
 
     
-![png](ms_cacoa_files/output_4_0.png)
+<img src="ms_cacoa_files/output_4_0.png" width="979" />
     
 
 
@@ -409,7 +410,7 @@ pl.design_associations(meta, test="diagnosis");
 
 
     
-![png](ms_cacoa_files/output_6_0.png)
+<img src="ms_cacoa_files/output_6_0.png" width="782" />
     
 
 
@@ -420,7 +421,7 @@ pl.design_balance(meta, "diagnosis");
 
 
     
-![png](ms_cacoa_files/output_7_0.png)
+<img src="ms_cacoa_files/output_7_0.png" width="973" />
     
 
 
@@ -440,7 +441,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](ms_cacoa_files/output_9_0.png)
+<img src="ms_cacoa_files/output_9_0.png" width="923" />
     
 
 
@@ -451,7 +452,7 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](ms_cacoa_files/output_10_0.png)
+<img src="ms_cacoa_files/output_10_0.png" width="758" />
     
 
 
@@ -470,7 +471,7 @@ pl.variance_partition(parts);
 
 
     
-![png](ms_cacoa_files/output_12_0.png)
+<img src="ms_cacoa_files/output_12_0.png" width="817" />
     
 
 
@@ -479,36 +480,15 @@ The sample maps place the samples by their expression distances (one cell type, 
 
 ```python
 D23 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="EN-L2-3")
-pl.sample_map(D23, meta, color_by="Capbatch", shape_by="diagnosis", title="EN-L2-3");
-```
-
-
-    
-![png](ms_cacoa_files/output_14_0.png)
-    
-
-
-
-```python
 D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="diagnosis", shape_by="Seqbatch", title="all cell types");
-```
-
-
-    
-![png](ms_cacoa_files/output_15_0.png)
-    
-
-
-
-```python
 Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="diagnosis", shape_by="Seqbatch", title="composition");
+pl.sample_map([D23, D, Dc], meta, color_by=["Capbatch", "diagnosis", "diagnosis"], shape_by=["diagnosis", "Seqbatch", "Seqbatch"],
+              title=["EN-L2-3", "all cell types", "composition"]);
 ```
 
 
     
-![png](ms_cacoa_files/output_16_0.png)
+<img src="ms_cacoa_files/output_14_0.png" width="980" />
     
 
 
@@ -522,7 +502,7 @@ pl.metadata_separation(sep);
 
 
     
-![png](ms_cacoa_files/output_18_0.png)
+<img src="ms_cacoa_files/output_16_0.png" width="694" />
     
 
 
@@ -561,7 +541,7 @@ pl.composition(comp);
 
 
     
-![png](ms_cacoa_files/output_22_0.png)
+<img src="ms_cacoa_files/output_20_0.png" width="866" />
     
 
 
@@ -577,7 +557,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](ms_cacoa_files/output_25_0.png)
+<img src="ms_cacoa_files/output_23_0.png" width="911" />
     
 
 
@@ -588,7 +568,7 @@ pl.predicted_composition(comp);
 
 
     
-![png](ms_cacoa_files/output_26_0.png)
+<img src="ms_cacoa_files/output_24_0.png" width="978" />
     
 
 
@@ -601,7 +581,7 @@ pl.composition_samples(comp, n_top=12, shape_by="sex", sample_meta=meta);
 
 
     
-![png](ms_cacoa_files/output_28_0.png)
+<img src="ms_cacoa_files/output_26_0.png" width="1010" />
     
 
 
@@ -617,7 +597,7 @@ pl.density_map(adata, dm);
 
 
     
-![png](ms_cacoa_files/output_30_0.png)
+<img src="ms_cacoa_files/output_28_0.png" width="977" />
     
 
 
@@ -634,16 +614,27 @@ lib = np.asarray(adata.X.sum(axis=1)).ravel()
 panels = {"density change (log2 FC)": dm.cells["effect"].reindex(adata.obs_names).to_numpy()}
 for g in ["GFAP", "CD44", "TNC"]:
     panels[g] = np.log1p(np.asarray(adata[:, g].X.todense()).ravel() / lib * 1e4)
-import matplotlib.pyplot as plt
-fig, axes = plt.subplots(2, 2, figsize=(10, 8), dpi=pl.DPI)
+fig, axes = pl.figure(7.5, 6.6, ncols=2, nrows=2)
 for ax, (title, v) in zip(axes.ravel(), panels.items()):
     pl.embedding(adata, v, title=title, symmetric=title.startswith("density"), size=2, ax=ax, show=False)
     ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[1], hi[1])
 ```
 
+    Ignoring fixed x limits to fulfill fixed data aspect with adjustable data limits.
+
+
+    Ignoring fixed x limits to fulfill fixed data aspect with adjustable data limits.
+
+
+    Ignoring fixed x limits to fulfill fixed data aspect with adjustable data limits.
+
+
+    Ignoring fixed x limits to fulfill fixed data aspect with adjustable data limits.
+
+
 
     
-![png](ms_cacoa_files/output_32_0.png)
+<img src="ms_cacoa_files/output_30_4.png" width="661" />
     
 
 
@@ -666,7 +657,7 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](ms_cacoa_files/output_35_0.png)
+<img src="ms_cacoa_files/output_33_0.png" width="868" />
     
 
 
@@ -684,7 +675,7 @@ pl.shift_genes(gs, cell_types=["EN-L2-3", "EN-L4", "IN-VIP", "OL", "Astrocytes",
 
 
     
-![png](ms_cacoa_files/output_38_0.png)
+<img src="ms_cacoa_files/output_36_0.png" width="568" />
     
 
 
@@ -697,7 +688,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](ms_cacoa_files/output_40_0.png)
+<img src="ms_cacoa_files/output_38_0.png" width="820" />
     
 
 
@@ -708,7 +699,7 @@ pl.shift_detail(sh, "EN-L2-3", meta);
 
 
     
-![png](ms_cacoa_files/output_41_0.png)
+<img src="ms_cacoa_files/output_39_0.png" width="980" />
     
 
 
@@ -725,7 +716,7 @@ pl.shift_map(adata, sm);
 
 
     
-![png](ms_cacoa_files/output_43_0.png)
+<img src="ms_cacoa_files/output_41_0.png" width="979" />
     
 
 
@@ -733,19 +724,12 @@ Per cell type, the group test of each map: the density map, then the shift map.
 
 
 ```python
-pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
+pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);
 ```
 
 
     
-![png](ms_cacoa_files/output_45_0.png)
-    
-
-
-
-    
-![png](ms_cacoa_files/output_45_1.png)
+<img src="ms_cacoa_files/output_43_0.png" width="980" />
     
 
 
@@ -765,7 +749,7 @@ pl.program_scores(adata, programs);
 
 
     
-![png](ms_cacoa_files/output_47_0.png)
+<img src="ms_cacoa_files/output_45_0.png" width="930" />
     
 
 
@@ -993,6 +977,8 @@ split.summary
 </table>
 </div>
 
+
+
 Seven of the eight programs found on one half of the samples are called again on the other half (in 31-86 % of the tested cells,
 group-level p-values 0.008-0.015); one (P1) is not called in any cell, although its group test gives p = 0.019. R draws the same
 halves; its discovery programs differ slightly, so another program is the one not called there.
@@ -1185,7 +1171,7 @@ pl.de_counts(de);
 
 
     
-![png](ms_cacoa_files/output_55_0.png)
+<img src="ms_cacoa_files/output_54_0.png" width="798" />
     
 
 
@@ -1199,7 +1185,7 @@ pl.volcano(de, "EN-L2-3");
 
 
     
-![png](ms_cacoa_files/output_57_0.png)
+<img src="ms_cacoa_files/output_56_0.png" width="597" />
     
 
 
@@ -1214,7 +1200,7 @@ pl.enrichment(enr);
 
 
     
-![png](ms_cacoa_files/output_59_0.png)
+<img src="ms_cacoa_files/output_58_0.png" width="1250" />
     
 
 
@@ -1461,13 +1447,13 @@ pl.expression_shifts(sh_b, gsd=gs_b, title="~ diagnosis + (1 | Seqbatch)");
 
 
     
-![png](ms_cacoa_files/output_68_0.png)
+<img src="ms_cacoa_files/output_67_0.png" width="868" />
     
 
 
 
     
-![png](ms_cacoa_files/output_68_1.png)
+<img src="ms_cacoa_files/output_67_1.png" width="868" />
     
 
 
@@ -1477,16 +1463,12 @@ batches, and with a random intercept per batch:
 
 
 ```python
-import matplotlib.pyplot as plt
-fig, axs = plt.subplots(1, 3, figsize=(17, 6.5))
-for ax, (c, title) in zip(axs, [(comp, "~ diagnosis"), (comp_b, "~ diagnosis + (1 | Seqbatch)"), (comp_r, "random intercept per Seqbatch")]):
-    pl.composition(c, center="none", title=title, ax=ax, show=False)
-plt.tight_layout(); plt.show()
+pl.composition([comp, comp_b, comp_r], center="none", title=["~ diagnosis", "~ diagnosis + (1 | Seqbatch)", "random intercept per Seqbatch"]);
 ```
 
 
     
-![png](ms_cacoa_files/output_70_0.png)
+<img src="ms_cacoa_files/output_69_0.png" width="1037" />
     
 
 
@@ -1531,17 +1513,19 @@ without (left) and with (right) control for the sequencing batch:
 
 
 ```python
-fig, axs = plt.subplots(2, 2, figsize=(11, 10))
-pl.density_map(adata, dm, panels="z_adj", titles=["density: ~ diagnosis"], ax=axs[0, 0], show=False)
-pl.density_map(adata, dm_b, panels="z_adj", titles=["density: ~ diagnosis + (1 | Seqbatch)"], group_key=None, ax=axs[0, 1], show=False)
-pl.shift_map(adata, sm, panels="z_adj", titles=["expression shift: ~ diagnosis"], ax=axs[1, 0], show=False)
-pl.shift_map(adata, sm_b, panels="z_adj", titles=["expression shift: ~ diagnosis + (1 | Seqbatch)"], group_key=None, ax=axs[1, 1], show=False)
-plt.tight_layout(); plt.show()
+pl.density_map(adata, [dm, dm_b], panels="z_adj", titles=["density: ~ diagnosis", "density: ~ diagnosis + (1 | Seqbatch)"])
+pl.shift_map(adata, [sm, sm_b], panels="z_adj", titles=["expression shift: ~ diagnosis", "expression shift: ~ diagnosis + (1 | Seqbatch)"]);
 ```
 
 
     
-![png](ms_cacoa_files/output_74_0.png)
+<img src="ms_cacoa_files/output_73_0.png" width="979" />
+    
+
+
+
+    
+<img src="ms_cacoa_files/output_73_1.png" width="979" />
     
 
 
@@ -1558,14 +1542,12 @@ One MS sample, `4_D9`, has no upper-layer excitatory neurons and the largest IN-
 keep = adata.obs["sample"] != "4_D9"
 sub, meta_sub = adata[keep.to_numpy()].copy(), meta.drop(index="4_D9")
 comp_x = tl.composition(sub, "~ diagnosis", "diagnosis", sample_meta=meta_sub, n_randomizations=N_PERM)
-fig, axs = plt.subplots(1, 2, figsize=(14, 6.5))
-pl.composition(comp, title="all samples", ax=axs[0], show=False); pl.composition(comp_x, title="without 4_D9", ax=axs[1], show=False)
-plt.tight_layout(); plt.show()
+pl.composition([comp, comp_x], title=["all samples", "without 4_D9"]);
 ```
 
 
     
-![png](ms_cacoa_files/output_77_0.png)
+<img src="ms_cacoa_files/output_76_0.png" width="975" />
     
 
 
@@ -1584,13 +1566,13 @@ for lvl in ["Acute/Chronic active", "Chronic inactive"]:
 
 
     
-![png](ms_cacoa_files/output_79_0.png)
+<img src="ms_cacoa_files/output_78_0.png" width="869" />
     
 
 
 
     
-![png](ms_cacoa_files/output_79_1.png)
+<img src="ms_cacoa_files/output_78_1.png" width="873" />
     
 
 
@@ -1680,7 +1662,7 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](ms_cacoa_files/output_83_0.png)
+<img src="ms_cacoa_files/output_82_0.png" width="983" />
     
 
 
@@ -1689,25 +1671,12 @@ The sample distances that remain after the diagnosis is accounted for, colored b
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["diagnosis"])
-for col in ["Seqbatch", "region", "RIN"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="diagnosis", title="residual after the model", adjusted=["diagnosis"])
+pl.sample_map([D_res] * 3, meta, color_by=["Seqbatch", "region", "RIN"], shape_by="diagnosis", title="residual after the model", adjusted=["diagnosis"]);
 ```
 
 
     
-![png](ms_cacoa_files/output_85_0.png)
-    
-
-
-
-    
-![png](ms_cacoa_files/output_85_1.png)
-    
-
-
-
-    
-![png](ms_cacoa_files/output_85_2.png)
+<img src="ms_cacoa_files/output_84_0.png" width="977" />
     
 
 
@@ -1723,7 +1692,7 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](ms_cacoa_files/output_87_0.png)
+<img src="ms_cacoa_files/output_86_0.png" width="974" />
     
 
 
@@ -1737,7 +1706,7 @@ pl.fit_diagnostics(comp, meta);
 
 
     
-![png](ms_cacoa_files/output_89_0.png)
+<img src="ms_cacoa_files/output_88_0.png" width="974" />
     
 
 
@@ -1755,7 +1724,7 @@ pl.sensitivity(sens);
 
 
     
-![png](ms_cacoa_files/output_92_0.png)
+<img src="ms_cacoa_files/output_91_0.png" width="992" />
     
 
 
@@ -1771,7 +1740,7 @@ pl.sensitivity(csens);
 
 
     
-![png](ms_cacoa_files/output_94_0.png)
+<img src="ms_cacoa_files/output_93_0.png" width="993" />
     
 
 

@@ -106,7 +106,7 @@ cowplot::plot_grid(cao$plotEmbedding(color.by = "cell.groups", title = "cell typ
                    cao$plotEmbedding(color.by = "age", title = "donor age", size = 0.1, alpha = 0.3), ncol = 2)
 ```
 
-![](onek1k_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/embedding-1.png" width="990" />
 
 T and NK cells make up most of the cells. Cells of young and old donors
 overlap in most populations; the naive CD8 T cells come mostly from
@@ -134,13 +134,13 @@ print(cao$checkDesign(test = "age"))
 cao$plotDesign("associations")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-design-assoc-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-design-assoc-1.png" width="660" />
 
 ``` r
 cao$plotDesign("balance")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-design-balance-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-design-balance-1.png" width="990" />
 
 Age is balanced against sex and the cell numbers by the sampling of the
 donors. It is associated with the pool number (0.30): older donors were
@@ -161,13 +161,13 @@ cao$screenCovariates(covariates = c("age", "sex", "median.umi", "pool.number", "
 cao$plotCovariateScreen()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-screen-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-screen-1.png" width="990" />
 
 ``` r
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-screen-summary-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-screen-summary-1.png" width="880" />
 
 The variance partition splits each cell type’s between-donor variation
 into the parts only age, only sex or only the sequencing depth explains:
@@ -176,7 +176,7 @@ into the parts only age, only sex or only the sequencing depth explains:
 cao$plotVariancePartition(c("age", "sex", "median.umi"))
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-varpart-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-varpart-1.png" width="990" />
 
 The sample maps place the donors by the distances between their
 profiles: of the naive CD8 T cells, of all cell types together, and of
@@ -189,7 +189,7 @@ cowplot::plot_grid(
   cao$plotSampleDistances(space = "composition", color.by = "age", shape.by = "sex"), ncol = 3)
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-sample-maps-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
 
 On the expression map (middle) the donors fall into two groups, which
 neither age nor sex explains. Colored by the sequencing depth and by the
@@ -202,7 +202,7 @@ cowplot::plot_grid(
   cao$plotSampleDistances(space = "composition", color.by = "median.umi", shape.by = "sex"), ncol = 3)
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-sample-maps-depth-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-sample-maps-depth-1.png" width="990" />
 
 The two groups are the processing pools. Donors of the earlier pools
 (median pool 18) were sequenced deeper, about 3,900 UMIs per cell, than
@@ -218,7 +218,7 @@ cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/metadata-separation-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/metadata-separation-1.png" width="770" />
 
 The pool and the depth separate the donors most. Because the earlier
 pools also hold older donors, a difference between pools could be taken
@@ -257,7 +257,7 @@ cao$estimateComposition()
 cao$plotComposition()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/composition-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/composition-1.png" width="825" />
 
 Six populations change with age: naive CD8 T cells decline most
 (1.5-fold per decade), naive CD4 T cells decline, and CD16 monocytes,
@@ -267,7 +267,7 @@ cytotoxic CD4 T cells, NK cells and effector-memory CD8 T cells expand.
 cao$plotContrastTree()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/contrast-tree-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/contrast-tree-1.png" width="990" />
 
 The first split of the contrast tree separates the declining from the
 expanding populations; the naive CD8 T cells are the largest single
@@ -279,7 +279,7 @@ The donors’ own proportions against their age:
 cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/composition-samples-1.png" width="990" />
 
 The naive CD8 fraction falls from about 10 % of the cells in the
 twenties to 1-2 % above 70, with a wide spread at every age.
@@ -294,7 +294,7 @@ cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/density-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/density-1.png" width="990" />
 
 The map finds a significant loss of density with age in most of the
 naive CD8 T cells. The other changes are spread over whole populations
@@ -316,7 +316,7 @@ cao$estimateExpressionShifts()
 cao$plotExpressionShifts()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-shifts-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-shifts-1.png" width="825" />
 
 12 of the 22 populations shift with age, the T and NK populations most.
 The shifts per decade are small but consistent over many genes; the
@@ -330,7 +330,7 @@ types:
 cao$plotExpressionShiftGenes()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/shift-genes-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/shift-genes-1.png" width="605" />
 
 In the naive CD4 T cells LEF1-AS1, LRRN3 and NOG decrease with age and
 TSHZ2 and TNFSF8 increase; LRRN3 is a known aging marker of whole-blood
@@ -343,7 +343,7 @@ dispersion effect:
 cao$plotExpressionShifts(effect = "var")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-var-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-var-1.png" width="825" />
 
 Only the naive CD8 T cells become more dispersed with age. The dagger
 marks that their cell numbers decline with age, which can make this test
@@ -353,7 +353,7 @@ anticonservative.
 cao$plotShiftDetail("CD4 Naive")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-shift-detail-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-shift-detail-1.png" width="990" />
 
 For the naive CD4 T cells, the age effect does not separate the donors
 on the map: it is a small shift shared by many genes.
@@ -368,7 +368,7 @@ cao$estimateShiftMap()
 cao$plotShiftMap()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/shift-map-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/shift-map-1.png" width="990" />
 
 The map finds significant expression changes in nearly all T and NK
 cells and in parts of the B cells. Per cell type, both maps summarized
@@ -380,7 +380,7 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-![](onek1k_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/map-summary-1.png" width="990" />
 
 Ten populations change in density as a whole (left): the naive and
 central-memory T cells and the regulatory T cells lose density, the NK,
@@ -418,7 +418,7 @@ head(cao$test.results$de[["CD4 Naive"]]$res[, c("Gene", "log2FoldChange", "pvalu
 cao$plotDECounts()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-de-counts-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-de-counts-1.png" width="880" />
 
 The counts follow power: most genes in the naive CD4 (245) and NK cells
 (103), none in four populations that shift significantly.
@@ -427,7 +427,7 @@ The counts follow power: most genes in the naive CD4 (245) and NK cells
 cao$plotVolcano(cell.types = "CD4 Naive")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-volcano-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-volcano-1.png" width="660" />
 
 Gene-set enrichment (GSEA over GO biological processes) of the genes
 ranked by their signed DE z-score, grouped by the most frequent words of
@@ -442,20 +442,20 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.meth
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-gsea-up-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-gsea-up-1.png" width="990" />
 
 ``` r
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-gsea-down-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-gsea-down-1.png" width="990" />
 
 ``` r
 cao$plotEnrichment(cell.type = "CD4 Naive", name = "GSEA", genes = "up", n = 15)
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-gsea-cd4n-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-gsea-cd4n-1.png" width="990" />
 
 Translation and ribosome biogenesis rise with age in the naive CD4 and
 NK cells and fall in the regulatory, effector-memory CD4 and naive CD8 T
@@ -480,18 +480,18 @@ cao$setModel(~ age + sex + (1 | pool), test = "age", numeric.step = 10, verbose 
 ```
 
 ``` r
-cowplot::plot_grid(cao$plotComposition() + ggplot2::ggtitle("~ age + sex + (1 | pool), per decade"),
-                   cao$plotComposition(name = "composition.groups") + ggplot2::ggtitle("~ age.group + sex + (1 | pool), median split"), ncol = 2)
+cao$plotComposition(name = c("coda", "composition.groups"),
+                    title = c("~ age + sex + (1 | pool), per decade", "~ age.group + sex + (1 | pool), median split"))
 ```
 
-![](onek1k_cacoa_files/figure-gfm/age-groups-composition-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/age-groups-composition-1.png" width="990" />
 
 ``` r
-cowplot::plot_grid(cao$plotExpressionShifts(title = "~ age + sex + (1 | pool), per decade"),
-                   cao$plotExpressionShifts(name = "expression.shifts.groups", title = "~ age.group + sex + (1 | pool), median split"), ncol = 2)
+cao$plotExpressionShifts(name = c("expression.shifts", "expression.shifts.groups"),
+                         title = c("~ age + sex + (1 | pool), per decade", "~ age.group + sex + (1 | pool), median split"))
 ```
 
-![](onek1k_cacoa_files/figure-gfm/age-groups-shifts-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/age-groups-shifts-1.png" width="990" />
 
 The split loses evidence: 6 against 3 populations in the composition, 12
 against 9 in the expression shifts. It discards the order of the donors
@@ -513,7 +513,7 @@ cowplot::plot_grid(cao$plotDECounts() + ggplot2::ggtitle("~ age + sex + (1 | poo
                    cao$plotDECounts(name = "de.pool.fixed") + ggplot2::ggtitle("~ age + sex + pool: pool as a fixed effect"), ncol = 2)
 ```
 
-![](onek1k_cacoa_files/figure-gfm/de-pool-fixed-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/de-pool-fixed-1.png" width="990" />
 
 Note the different scales: the fixed factor finds 35 genes in all cell
 types together against 503 with the random intercept. The within-pool
@@ -532,7 +532,7 @@ single donor):
 cao$plotSampleInfluence()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-influence-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-influence-1.png" width="990" />
 
 No donor moves a shift by more than one standard error, except two in
 the plasmablasts, where few donors have enough cells.
@@ -547,13 +547,13 @@ beyond the dotted lines are outliers that may drive the result.
 cao$plotFitDiagnostics("expression.shifts", color.by = "median.umi")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png" width="990" />
 
 ``` r
 cao$plotFitDiagnostics("composition", color.by = "median.umi")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png" width="990" />
 
 The expression residuals of the naive and central-memory CD4 T cells are
 the widest; deeply sequenced donors do not lie systematically on one
@@ -570,7 +570,7 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "medi
                    cao$plotSampleDistances(space = "composition", values = "residual", color.by = "median.umi", shape.by = "sex"), ncol = 3)
 ```
 
-![](onek1k_cacoa_files/figure-gfm/residual-maps-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />
 
 The pools, through sequencing depth, remain the main structure of the
 expression residuals: the grouping term guards the test of age against
@@ -590,7 +590,7 @@ cao$checkSensitivity(covariate.sets = list(current = ~ age + sex + (1 | pool), "
 cao$plotSensitivity()
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-sensitivity-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-sensitivity-1.png" width="990" />
 
 ``` r
 cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ age + sex + (1 | pool), "without sex" = ~ age + (1 | pool),
@@ -601,7 +601,7 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
 cao$plotSensitivity(analysis = "composition")
 ```
 
-![](onek1k_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png)<!-- -->
+<img src="onek1k_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png" width="990" />
 
 The composition result does not depend on the model: the six populations
 stay significant in all four, with the same loadings. The T and NK

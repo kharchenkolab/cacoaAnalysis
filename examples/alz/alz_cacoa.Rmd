@@ -11,7 +11,7 @@ params:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, message = FALSE, warning = FALSE, comment = "")
+knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, fig.retina = 2, message = FALSE, warning = FALSE, comment = "")
 gsea.available <- file.exists(params$inputs) &&
   all(vapply(c("clusterProfiler", "DOSE", "fgsea", "org.Hs.eg.db"), requireNamespace, logical(1), quietly = TRUE))
 ```
@@ -45,6 +45,14 @@ d <- readRDS(params$inputs)
 d$sample.meta
 ```
 
+```{r figure-sizes, include = FALSE}
+# figure sizes for a notebook page (at most 9 x 7 inches): maps take the embedding's aspect, charts one row per cell type
+emb.aspect <- function(emb) { r <- apply(emb[, 1:2], 2, function(x) diff(range(x, na.rm = TRUE))); min(max(r[2] / r[1], 0.6), 1.5) }
+map.height <- function(n.panels, emb = d$embedding, rows = 1) min(rows * ((9 - 0.3 * n.panels) / n.panels * emb.aspect(emb) + 0.5), 7)
+chart.height <- function(n = nlevels(as.factor(d$cell.groups))) min(0.2 * n + 1.9, 7)
+sens.height <- function(n = nlevels(as.factor(d$cell.groups))) min(ceiling(min(n, 12) / 3) * 1.55 + 1.3, 7)   # plotSensitivity(): at most 12 panels, 3 a row
+```
+
 ```{r construct}
 cao <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
                  embedding = d$embedding, graph = d$graph, n.cores = params$n.cores, verbose = FALSE)
@@ -52,7 +60,7 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 cao$sample.groups.palette <- c(Control = "#4575b4", AD = "#d73027")
 ```
 
-```{r embedding, fig.width = 11, fig.height = 5}
+```{r embedding, fig.width = 9, fig.height = map.height(2, d$embedding)}
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.3, alpha = 0.3, font.size = 3)
 ```
 
@@ -73,7 +81,7 @@ print(cao$checkDesign(test = "condition", covariates = c("batch", "sex", "n.cell
 cao$plotDesign("associations")
 ```
 
-```{r plot-design-balance, fig.width = 10, fig.height = 5.5}
+```{r plot-design-balance, fig.width = 9, fig.height = 5.5}
 cao$plotDesign("balance")
 ```
 
@@ -113,7 +121,7 @@ The condition and the mitochondrial fraction each have a unique share; sex expla
 
 The sample maps place the samples by their expression distances over all cell types and by their composition:
 
-```{r plot-sample-maps, fig.width = 15, fig.height = 4}
+```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(
   cao$plotSampleDistances(color.by = "condition", shape.by = "batch"),
   cao$plotSampleDistances(color.by = "median.pct.mt", shape.by = "sex"),
@@ -149,7 +157,7 @@ are unchanged when the two labels are swapped, the smallest attainable p-value i
 
 We estimate the change in each cell type's abundance relative to the others:
 
-```{r composition, fig.width = 8, fig.height = 4.5}
+```{r composition, fig.width = 7.5, fig.height = chart.height()}
 cao$estimateComposition()
 cao$plotComposition()
 ```
@@ -168,7 +176,7 @@ cao$plotCodaCellTypes(value = "predicted")
 The predicted proportions do not depend on a reference: oligodendrocytes make up 46 % of the nuclei in the controls and 78 % in
 AD, astrocytes 27 % and 9 %, OPCs 17 % and 4 %. The samples behind these estimates, women and men as different symbols:
 
-```{r composition-samples, fig.width = 10, fig.height = 4}
+```{r composition-samples, fig.width = 9, fig.height = 4}
 cao$plotCompositionSamples(n.top = 6, shape.by = "sex")
 ```
 
@@ -176,7 +184,7 @@ cao$plotCompositionSamples(n.top = 6, shape.by = "sex")
 
 The density map asks the composition question in diffusion neighborhoods of the cell graph:
 
-```{r density, fig.width = 13, fig.height = 4.6}
+```{r density, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
@@ -194,7 +202,7 @@ FDR of 10 %:
 cao$estimateExpressionShifts()
 ```
 
-```{r plot-shifts, fig.width = 9, fig.height = 3.5}
+```{r plot-shifts, fig.width = 7.5, fig.height = chart.height()}
 cao$plotExpressionShifts()
 ```
 
@@ -203,7 +211,7 @@ matches the paper's emphasis on the glia.
 
 The genes behind the largest shifts (size: |z|, color: log2 fold change):
 
-```{r shift-genes, fig.width = 7, fig.height = 8}
+```{r shift-genes, fig.width = 5.5, fig.height = 6}
 cao$plotExpressionShiftGenes()
 ```
 
@@ -212,13 +220,13 @@ glial types) and the microglial `CX3CR1` (down).
 
 The dispersion change asks whether the samples of one condition vary more among themselves:
 
-```{r plot-var, fig.width = 8, fig.height = 3.5}
+```{r plot-var, fig.width = 7.5, fig.height = chart.height()}
 cao$plotExpressionShifts(effect = "var")
 ```
 
 Only the oligodendrocytes are significantly more heterogeneous in AD (adjusted p 0.011). The detail shows where this comes from:
 
-```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
+```{r plot-shift-detail, fig.width = 9, fig.height = 3.8}
 cao$plotShiftDetail("oligo", label.samples = TRUE)
 ```
 
@@ -230,14 +238,14 @@ is the batch structure.
 The expression-shift map tests every neighborhood with the same statistic; `keep.genes = TRUE` keeps the per-gene evidence for
 the gene programs below:
 
-```{r shift-map, fig.width = 13, fig.height = 4.6}
+```{r shift-map, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$estimateShiftMap(keep.genes = TRUE)
 cao$plotShiftMap()
 ```
 
 The OPCs and astrocytes shift most. Per cell type, both maps are summarized by a group-level test (labels: the share of the type's nuclei significant at FDR 5 %):
 
-```{r map-summary, fig.width = 11, fig.height = 4.5}
+```{r map-summary, fig.width = 9, fig.height = chart.height()}
 cao$estimateMapSummary("cell.density")
 cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
@@ -258,7 +266,7 @@ broadest; they are found and described on the same data, so they are descriptive
 programs <- cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 ```
 
-```{r gene-program-scores, fig.width = 13, fig.height = 9}
+```{r gene-program-scores, fig.width = 9, fig.height = map.height(4, rows = 3)}
 cao$plotGeneProgramScores()
 ```
 
@@ -277,7 +285,7 @@ nuclei these often reflect the preparation rather than the biology.
 
 The genes of program 1:
 
-```{r gene-program-genes, fig.width = 12, fig.height = 11}
+```{r gene-program-genes, fig.width = 9, fig.height = map.height(3, rows = 3)}
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
@@ -321,12 +329,12 @@ collapsed plots group related terms:
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
 ```
 
-```{r plot-gsea-up, eval = gsea.available, fig.width = 10, fig.height = 7}
+```{r plot-gsea-up, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 20, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-```{r plot-gsea-down, eval = gsea.available, fig.width = 10, fig.height = 6}
+```{r plot-gsea-down, eval = gsea.available, fig.width = 9, fig.height = 6}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 15, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
@@ -356,19 +364,18 @@ cao$estimateShiftMap(name = "shift.map.batch")
 
 Composition and expression shifts without (left) and with (right) control for the batch:
 
-```{r batch-compare-composition, fig.width = 13, fig.height = 4.5}
-cowplot::plot_grid(cao$plotComposition(title = "~ condition"),
-                   cao$plotComposition(name = "coda.batch", title = "~ condition + (1 | batch)"), ncol = 2)
+```{r batch-compare-composition, fig.width = 9, fig.height = chart.height()}
+cao$plotComposition(name = c("coda", "coda.batch"), title = c("~ condition", "~ condition + (1 | batch)"))
 ```
 
-```{r batch-compare-shifts, fig.width = 16, fig.height = 3.8}
-cowplot::plot_grid(cao$plotExpressionShifts(title = "~ condition"),
-                   cao$plotExpressionShifts(name = "shifts.batch", title = "~ condition + (1 | batch)"), ncol = 2)
+```{r batch-compare-shifts, fig.width = 9, fig.height = chart.height()}
+cao$plotExpressionShifts(name = c("expression.shifts", "shifts.batch"),
+                         title = c("~ condition", "~ condition + (1 | batch)"))
 ```
 
 The cluster-free maps (adjusted z-scores) without (left) and with (right) control for the batch:
 
-```{r batch-compare-maps, fig.width = 11, fig.height = 9}
+```{r batch-compare-maps, fig.width = 9, fig.height = map.height(2, d$embedding, rows = 2)}
 cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "density: ~ condition")),
                    cao$plotDensityMap(name = "density.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density: ~ condition + (1 | batch)")),
                    cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "expression shift: ~ condition")),
@@ -382,7 +389,7 @@ The loadings and shifts are unchanged, but after correction across cell types no
 
 Is controlling for the batch warranted? The residual sample map shows whether the batch explains the variation between samples not accounted for by the condition:
 
-```{r batch-residuals, fig.width = 11, fig.height = 4.5}
+```{r batch-residuals, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "batch", shape.by = "condition"),
                    cao$plotSampleDistances(values = "residual", color.by = "median.pct.mt", shape.by = "condition"), ncol = 2)
 ```
@@ -415,7 +422,7 @@ it moves the estimate (right). Things to look for: a row that stands out in ever
 group), rows that move together (samples that share something the model does not include), and one condition systematically
 further from its fit (a condition that is more heterogeneous).
 
-```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 5.5}
+```{r fit-diagnostics-shifts, fig.width = 9, fig.height = 5.5}
 cao$plotFitDiagnostics("expression.shifts", color.by = "batch")
 ```
 
@@ -423,7 +430,7 @@ Here the two samples of each batch move together: `AD3` and `AD4` lie furthest f
 the largest positive influence, `AD1` and `AD2` the largest negative one. The AD samples are on the whole further from their fit
 than the controls, the heterogeneity seen in the dispersion test.
 
-```{r fit-diagnostics-composition, fig.width = 12, fig.height = 5.5}
+```{r fit-diagnostics-composition, fig.width = 9, fig.height = 5.5}
 cao$plotFitDiagnostics("composition", color.by = "batch")
 ```
 
@@ -440,7 +447,7 @@ sens <- cao$checkSensitivity(covariate.sets = list(current = ~ condition, "plus 
                                                    "all three" = ~ condition + median.pct.mt + median.umi + median.genes))
 ```
 
-```{r plot-sensitivity, fig.width = 10, fig.height = 6}
+```{r plot-sensitivity, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity()
 ```
 
@@ -455,7 +462,7 @@ csens <- cao$checkSensitivity(analysis = "composition", covariate.sets = list(cu
                                                                               "plus median.umi" = ~ condition + median.umi))
 ```
 
-```{r plot-sensitivity-composition, fig.width = 10, fig.height = 6}
+```{r plot-sensitivity-composition, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity(analysis = "composition")
 ```
 

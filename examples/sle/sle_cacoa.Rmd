@@ -11,7 +11,7 @@ params:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, message = FALSE, warning = FALSE, comment = "")
+knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, fig.retina = 2, message = FALSE, warning = FALSE, comment = "")
 gsea.available <- file.exists(params$inputs) &&
   all(vapply(c("clusterProfiler", "DOSE", "fgsea", "org.Hs.eg.db"), requireNamespace, logical(1), quietly = TRUE))
 ```
@@ -45,6 +45,14 @@ d <- readRDS(params$inputs)
 table(d$sample.meta$condition, d$sample.meta$cohort)
 ```
 
+```{r figure-sizes, include = FALSE}
+# figure sizes for a notebook page (at most 9 x 7 inches): maps take the embedding's aspect, charts one row per cell type
+emb.aspect <- function(emb) { r <- apply(emb[, 1:2], 2, function(x) diff(range(x, na.rm = TRUE))); min(max(r[2] / r[1], 0.6), 1.5) }
+map.height <- function(n.panels, emb = d$embedding, rows = 1) min(rows * ((9 - 0.3 * n.panels) / n.panels * emb.aspect(emb) + 0.5), 7)
+chart.height <- function(n = nlevels(as.factor(d$cell.groups))) min(0.2 * n + 1.9, 7)
+sens.height <- function(n = nlevels(as.factor(d$cell.groups))) min(ceiling(min(n, 12) / 3) * 1.55 + 1.3, 7)   # plotSensitivity(): at most 12 panels, 3 a row
+```
+
 Cohort `C1` holds only healthy donors, and nearly all patients are in `C2` and `C4`. Women are 244 of the 261 donors.
 
 ```{r construct}
@@ -54,7 +62,7 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 cao$sample.groups.palette <- c(Healthy = "#4575b4", SLE = "#d73027")
 ```
 
-```{r embedding, fig.width = 11, fig.height = 5}
+```{r embedding, fig.width = 9, fig.height = map.height(2, d$embedding)}
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.1, alpha = 0.1)
 ```
 
@@ -69,7 +77,7 @@ design <- cao$checkDesign(test = "condition")
 cao$plotDesign("associations")
 ```
 
-```{r plot-design-balance, fig.width = 10, fig.height = 5}
+```{r plot-design-balance, fig.width = 9, fig.height = 5}
 cao$plotDesign("balance")
 ```
 
@@ -113,7 +121,7 @@ cao$plotMetadataSeparation()
 The sample maps place the donors by the distances of their profiles (classical monocytes, all cell types, composition); color is
 the cohort, shape the condition:
 
-```{r plot-sample-maps, fig.width = 15, fig.height = 4.5}
+```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(cell.type = "cM", color.by = "cohort", shape.by = "condition"),
                    cao$plotSampleDistances(color.by = "cohort", shape.by = "condition"),
                    cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
@@ -147,11 +155,11 @@ its own name.
 
 The composition test under both models:
 
-```{r composition, fig.width = 15, fig.height = 5.5}
+```{r composition, fig.width = 9, fig.height = chart.height()}
 cao$estimateComposition()
 cao$estimateComposition(formula = ~ condition, test = "condition", name = "coda.plain")
-cowplot::plot_grid(cao$plotComposition(name = "coda.plain", title = "unadjusted: ~ condition"),
-                   cao$plotComposition(title = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
+cao$plotComposition(name = c("coda.plain", "coda"),
+                    title = c("unadjusted: ~ condition", "adjusted: ~ condition + age + ethnicity + (1 | cohort)"))
 ```
 
 Both models find the expansion of the classical monocytes and proliferating cells and the loss of CD4 T, B and NK cells. They
@@ -160,15 +168,15 @@ sensitivity analysis below traces this to the grouping term.
 
 The adjusted fit in more detail: the contrast tree, the predicted proportions, and the donors' own proportions (shape: sex):
 
-```{r contrast-tree, fig.width = 10, fig.height = 6}
+```{r contrast-tree, fig.width = 9, fig.height = 6}
 cao$plotContrastTree()
 ```
 
-```{r predicted-proportions, fig.width = 10, fig.height = 4.5}
+```{r predicted-proportions, fig.width = 9, fig.height = 4.5}
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-```{r composition-samples, fig.width = 13, fig.height = 8.5}
+```{r composition-samples, fig.width = 9, fig.height = 7}
 cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
@@ -179,7 +187,7 @@ the healthy donors over most of their range.
 
 The density map under both models (adjusted z-scores; outlined: regions called at FDR 10 %):
 
-```{r density, fig.width = 13, fig.height = 5.5}
+```{r density, fig.width = 9, fig.height = map.height(2, d$embedding, rows = 1)}
 cao$estimateDensityMap()
 cao$estimateDensityMap(formula = ~ condition, test = "condition", name = "cell.density.plain")
 cowplot::plot_grid(cao$plotDensityMap(name = "cell.density.plain", panels = "z.adj", titles = c(z.adj = "unadjusted: ~ condition")),
@@ -199,11 +207,11 @@ permuted within cohorts, they are not.
 The expression shifts under both models (size from the distance model, significance from gsd; the margin counts the genes
 changed at a gene-level FDR of 10 %):
 
-```{r shifts, fig.width = 16, fig.height = 5.5}
+```{r shifts, fig.width = 9, fig.height = chart.height()}
 cao$estimateExpressionShifts()
 cao$estimateExpressionShifts(formula = ~ condition, test = "condition", name = "shifts.plain")
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.plain", title = "unadjusted: ~ condition"),
-                   cao$plotExpressionShifts(title = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
+cao$plotExpressionShifts(name = c("shifts.plain", "expression.shifts"),
+                         title = c("unadjusted: ~ condition", "adjusted: ~ condition + age + ethnicity + (1 | cohort)"))
 ```
 
 All seven major populations shift under both models, the classical monocytes and CD4 T cells most (normalized shift 0.17 with
@@ -214,13 +222,13 @@ a magnitude under the adjusted model.
 
 The genes behind the shifts of the cell types that change most (adjusted model; dots: changed at a gene-level FDR of 10 %):
 
-```{r shift-genes, fig.width = 7, fig.height = 8}
+```{r shift-genes, fig.width = 5.5, fig.height = 6}
 cao$plotExpressionShiftGenes()
 ```
 
 The dispersion effect asks whether the patients differ more from each other than the healthy donors do:
 
-```{r plot-var, fig.width = 8, fig.height = 5}
+```{r plot-var, fig.width = 7.5, fig.height = chart.height()}
 cao$plotExpressionShifts(effect = "var")
 ```
 
@@ -230,7 +238,7 @@ cells (0.11).
 The classical monocytes in detail: the donors on the adjusted distances (left), the distances between pairs of donors within and
 between the conditions (middle), and each donor's dispersion (right):
 
-```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
+```{r plot-shift-detail, fig.width = 9, fig.height = 3.8}
 cao$plotShiftDetail("cM")
 ```
 
@@ -241,7 +249,7 @@ and the larger spread of the patients together make the difference.
 
 The expression-shift map under both models (adjusted z-scores):
 
-```{r shift-map, fig.width = 13, fig.height = 5.5}
+```{r shift-map, fig.width = 9, fig.height = map.height(2, d$embedding, rows = 1)}
 cao$estimateShiftMap()
 cao$estimateShiftMap(formula = ~ condition, test = "condition", name = "shift.map.plain")
 cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.plain", panels = "z.adj", titles = c(z.adj = "unadjusted: ~ condition")),
@@ -253,7 +261,7 @@ population, with or without adjustment.
 
 Per cell type, a group-level test of each map (adjusted model): the density map (left) and the shift map (right).
 
-```{r map-summary, fig.width = 11, fig.height = 4.5}
+```{r map-summary, fig.width = 9, fig.height = chart.height()}
 cao$estimateMapSummary("cell.density")
 cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
@@ -269,7 +277,7 @@ The sensitivity analysis refits the shifts under alternative adjustment sets (19
 without each adjusting covariate, without the grouping term, with each covariate the screen flags (median UMI count, sex), and
 with both.
 
-```{r sensitivity, fig.width = 12, fig.height = 9}
+```{r sensitivity, fig.width = 9, fig.height = sens.height()}
 print(cao$checkSensitivity(n.permutations = 199))
 cao$plotSensitivity()
 ```
@@ -280,7 +288,7 @@ donors, changes sign between models and is never significant.
 
 The same for the composition:
 
-```{r sensitivity-composition, fig.width = 12, fig.height = 11}
+```{r sensitivity-composition, fig.width = 9, fig.height = sens.height()}
 print(cao$checkSensitivity(analysis = "composition", n.permutations = 199))
 cao$plotSensitivity(analysis = "composition")
 ```
@@ -316,12 +324,12 @@ Gene-set enrichment (GSEA on GO biological processes) of each cell type's ranked
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
 ```
 
-```{r plot-gsea-up, eval = gsea.available, fig.width = 10, fig.height = 7}
+```{r plot-gsea-up, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-```{r plot-gsea-down, eval = gsea.available, fig.width = 10, fig.height = 7}
+```{r plot-gsea-down, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
@@ -354,7 +362,7 @@ Within `C3` the disease state can only be exchanged among the donors of one ance
 can change their value, there are 5 distinct permutations, and the smallest attainable p-value is 0.2. Nothing can be tested, and
 the report says so before any analysis is run.
 
-```{r flare-sample-maps, fig.width = 11, fig.height = 4.5}
+```{r flare-sample-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(color.by = "cohort", shape.by = "disease_state"),
                    cao$plotSampleDistances(cell.type = "cM", color.by = "cohort", shape.by = "disease_state"), ncol = 2)
 ```
@@ -365,7 +373,7 @@ explains 16 % of the distances, the disease state 4-5 %. The map cannot tell whi
 Without the grouping term the contrast can be tested, but whatever differs between cohort `C3` and the others becomes part of the
 flare effect. The composition and the shifts of that model:
 
-```{r flare-unblocked, fig.width = 13, fig.height = 5}
+```{r flare-unblocked, fig.width = 9, fig.height = chart.height()}
 cao$setModel(~ disease_state + age + ethnicity, test = "disease_state: flare vs managed", verbose = FALSE)
 cao$estimateComposition(name = "coda.flare")
 cao$estimateExpressionShifts(name = "shifts.flare")
@@ -379,7 +387,7 @@ Flare and managed disease then differ in the expression of every major populatio
 The healthy donors, who have no disease state, show what the cohort alone does. Here we compare the healthy donors of `C3` with
 those of the other cohorts, with the same covariates:
 
-```{r cohort-healthy, fig.width = 13, fig.height = 5}
+```{r cohort-healthy, fig.width = 9, fig.height = chart.height()}
 cao$excludeSamples(NULL)
 sm <- cao$sample.meta; sm$cohort.C3 <- factor(ifelse(sm$cohort == "C3", "C3", "other"), levels = c("other", "C3")); cao$sample.meta <- sm
 cao$excludeSamples(rownames(d$sample.meta)[d$sample.meta$condition != "Healthy"])
@@ -417,7 +425,7 @@ the model's typical donor; one systematically below, more homogeneous. A differe
 above; a difference by a variable outside the model points to structure the model does not explain. Colored by the condition
 (left) and by the cohort (right):
 
-```{r fit-diagnostics-shifts, fig.width = 14, fig.height = 5.5}
+```{r fit-diagnostics-shifts, fig.width = 9, fig.height = 5.5}
 cowplot::plot_grid(cao$plotFitDiagnostics("expression.shifts", what = "residual", color.by = "condition"),
                    cao$plotFitDiagnostics("expression.shifts", what = "residual", color.by = "cohort"), ncol = 2)
 ```
@@ -430,7 +438,7 @@ donor lies beyond the dotted line.
 For the composition, the studentized residual of each cell type's log ratio, colored by the disease state; values beyond 3 mark
 donors whose proportion the model does not anticipate:
 
-```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
+```{r fit-diagnostics-composition, fig.width = 9, fig.height = 6}
 cao$plotFitDiagnostics("composition", color.by = "disease_state")
 ```
 
@@ -440,7 +448,7 @@ changes a loading by a standard error (right panel).
 The donor distances left after the model's fixed part (condition, age, ancestry) is removed, colored by variables not included
 in the model:
 
-```{r residual-maps, fig.width = 15, fig.height = 4.5}
+```{r residual-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "cohort", shape.by = "condition"),
                    cao$plotSampleDistances(values = "residual", color.by = "sex", shape.by = "condition"),
                    cao$plotSampleDistances(values = "residual", color.by = "disease_state", shape.by = "condition"), ncol = 3)

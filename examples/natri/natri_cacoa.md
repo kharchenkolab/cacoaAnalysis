@@ -93,7 +93,7 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.1, alpha = 0.1)
 ```
 
-![](natri_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/embedding-1.png" width="990" />
 
 AT2 cells come mostly from control lungs; secretory, basal and
 `KRT5-KRT17+` cells mostly from PF lungs.
@@ -124,13 +124,13 @@ print(cao$checkDesign(test = "condition"))
 cao$plotDesign("associations")
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-design-assoc-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-design-assoc-1.png" width="770" />
 
 ``` r
 cao$plotDesign("balance")
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-design-balance-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-design-balance-1.png" width="990" />
 
 The subtype refines the condition and cannot be its covariate. Age is
 associated with the condition (0.63): 16 of the 37 controls with a
@@ -152,13 +152,13 @@ cao$screenCovariates(covariates = c("condition", "cohort", "sex", "age", "smokin
 cao$plotCovariateScreen()
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-screen-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-screen-1.png" width="990" />
 
 ``` r
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-screen-summary-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-screen-summary-1.png" width="880" />
 
 The center is the strongest covariate, ahead of the condition; smoking
 and age follow, sex and ancestry explain nothing. Next to the other
@@ -172,7 +172,7 @@ only the condition, the center, sex or age explains:
 cao$plotVariancePartition(c("condition", "cohort", "sex", "age"))
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-varpart-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-varpart-1.png" width="990" />
 
 In most cell types the center explains more than the condition; the
 condition explains most in the venous endothelial cells, AT2 cells and
@@ -188,7 +188,7 @@ cowplot::plot_grid(
   cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-sample-maps-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
 
 The AT2 profiles separate the lungs by both condition and center; over
 all cell types, condition and age order the lungs along the same
@@ -202,7 +202,7 @@ cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-![](natri_cacoa_files/figure-gfm/metadata-separation-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/metadata-separation-1.png" width="770" />
 
 ### Setting the model
 
@@ -235,7 +235,7 @@ cao$estimateComposition()
 cao$plotComposition()
 ```
 
-![](natri_cacoa_files/figure-gfm/composition-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/composition-1.png" width="825" />
 
 Thirteen cell types change: AT1 and AT2 cells are lost, the capillary,
 lymphatic and arteriole endothelium and the monocytes decline, and the
@@ -245,7 +245,7 @@ basal, secretory and `KRT5-KRT17+` cells expand.
 cao$plotContrastTree()
 ```
 
-![](natri_cacoa_files/figure-gfm/contrast-tree-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/contrast-tree-1.png" width="990" />
 
 The first balance of the contrast tree (most of the change) separates
 the alveolar epithelium and the populations that decline with it from
@@ -255,7 +255,7 @@ the rest; a second isolates the expansion of the airway-type epithelium.
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-![](natri_cacoa_files/figure-gfm/predicted-proportions-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/predicted-proportions-1.png" width="990" />
 
 The lungs’ own proportions of the cell types that change most (open
 symbols: lungs without the cell type):
@@ -264,7 +264,7 @@ symbols: lungs without the cell type):
 cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
-![](natri_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/composition-samples-1.png" width="990" />
 
 Each change is a shift of a broad distribution. Many lungs of either
 condition have no `KRT5-KRT17+` cells, and most controls few basal
@@ -280,7 +280,7 @@ cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-![](natri_cacoa_files/figure-gfm/density-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/density-1.png" width="990" />
 
 AT1 and AT2 cells lose density; secretory, basal, ciliated and
 mesothelial cells gain it. Within the immune compartment part of the
@@ -301,7 +301,7 @@ cao$estimateExpressionShifts()
 cao$plotExpressionShifts()
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-shifts-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-shifts-1.png" width="825" />
 
 22 of 25 populations shift, the venous endothelial cells, macrophages
 and AT2 cells most. The pericyte, basal and `PLIN2+ FB` estimates are
@@ -313,7 +313,7 @@ The genes behind the shifts of the cell types that change most:
 cao$plotExpressionShiftGenes()
 ```
 
-![](natri_cacoa_files/figure-gfm/shift-genes-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/shift-genes-1.png" width="605" />
 
 The dispersion change (`effect = "var"`): are the PF lungs more
 different from each other than the controls?
@@ -322,7 +322,7 @@ different from each other than the controls?
 cao$plotExpressionShifts(effect = "var")
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-var-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-var-1.png" width="825" />
 
 They are, in the populations that change most (venous endothelium,
 macrophages, secretory and AT2 cells). The AT2 cells in detail:
@@ -331,7 +331,7 @@ macrophages, secretory and AT2 cells). The AT2 cells in detail:
 cao$plotShiftDetail("AT2")
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-shift-detail-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-shift-detail-1.png" width="990" />
 
 ### Cluster-free
 
@@ -343,7 +343,7 @@ cao$estimateShiftMap()
 cao$plotShiftMap()
 ```
 
-![](natri_cacoa_files/figure-gfm/shift-map-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/shift-map-1.png" width="990" />
 
 The disease shifts expression throughout the lung, most in the
 monocytes, macrophages and dendritic cells.
@@ -357,7 +357,7 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-![](natri_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/map-summary-1.png" width="990" />
 
 Every population shifts on the expression map. The density summary
 agrees with most of the composition; the decline of the capillary,
@@ -393,13 +393,13 @@ head(cao$test.results$de[["AT2"]]$res[, c("Gene", "log2FoldChange", "pvalue", "p
 cao$plotDECounts()
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-de-counts-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-de-counts-1.png" width="990" />
 
 ``` r
 cao$plotVolcano(cell.types = "AT2")
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-volcano-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-volcano-1.png" width="660" />
 
 The most genes change in the AT2 cells, the venous endothelial cells,
 macrophages and monocytes, the populations with the largest shifts.
@@ -419,20 +419,20 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.meth
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-gsea-up-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-gsea-up-1.png" width="990" />
 
 ``` r
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-gsea-down-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-gsea-down-1.png" width="990" />
 
 ``` r
 cao$plotEnrichment(cell.type = "AT2", name = "GSEA", genes = "up", n = 15)
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-gsea-at2-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-gsea-at2-1.png" width="990" />
 
 Up in PF: adhesion, migration and morphogenesis in nearly every
 population, most in the AT2 and proliferating cells. Down: translation,
@@ -491,21 +491,21 @@ The composition on all 97 lungs, without (left) and with (right)
 adjustment for age:
 
 ``` r
-cowplot::plot_grid(cao$plotComposition(name = "coda.all.plain", title = "~ condition + sex + (1 | cohort)"),
-                   cao$plotComposition(name = "coda.all.age", title = "~ condition + sex + age + (1 | cohort)"), ncol = 2)
+cao$plotComposition(name = c("coda.all.plain", "coda.all.age"),
+                    title = c("~ condition + sex + (1 | cohort)", "~ condition + sex + age + (1 | cohort)"))
 ```
 
-![](natri_cacoa_files/figure-gfm/age-composition-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/age-composition-1.png" width="990" />
 
 The expression shifts, without (left) and with (right) adjustment for
 age:
 
 ``` r
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.all.plain", title = "~ condition + sex + (1 | cohort)"),
-                   cao$plotExpressionShifts(name = "shifts.all.age", title = "~ condition + sex + age + (1 | cohort)"), ncol = 2)
+cao$plotExpressionShifts(name = c("shifts.all.plain", "shifts.all.age"),
+                         title = c("~ condition + sex + (1 | cohort)", "~ condition + sex + age + (1 | cohort)"))
 ```
 
-![](natri_cacoa_files/figure-gfm/age-shifts-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/age-shifts-1.png" width="990" />
 
 The cluster-free maps (adjusted z-scores) without (left) and with
 (right) adjustment for age: density (top) and expression shifts
@@ -518,7 +518,7 @@ cowplot::plot_grid(cao$plotDensityMap(name = "density.all.plain", panels = "z.ad
                    cao$plotShiftMap(name = "map.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift, adjusted for age")), ncol = 2)
 ```
 
-![](natri_cacoa_files/figure-gfm/age-maps-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/age-maps-1.png" width="990" />
 
 Adjusting for age leaves the strongest changes (AT1, AT2, basal and
 `KRT5-KRT17+` cells, the arterioles) at about the same size but widens
@@ -644,7 +644,7 @@ cowplot::plot_grid(cao$plotComposition(name = "coda.subtype", title = "compositi
                    cao$plotExpressionShifts(name = "shifts.subtype", title = "expression shifts"), ncol = 2)
 ```
 
-![](natri_cacoa_files/figure-gfm/subtype-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/subtype-1.png" width="990" />
 
 ``` r
 cao$setModel(~ condition + sex + (1 | cohort), test = "condition", verbose = FALSE)
@@ -653,8 +653,8 @@ cao$setModel(~ condition + sex + (1 | cohort), test = "condition", verbose = FAL
 Three cell types differ in composition at the edge of significance (the
 PNEC and myeloid cells higher, the AT1 cells lower in IPF), and no
 population shifts in expression. The other interstitial lung diseases
-are a mixture of diagnoses; with 36 against 26 lungs (those with a recorded sex) these data detect
-at most small differences.
+are a mixture of diagnoses; with 36 against 26 lungs (those with a
+recorded sex) these data detect at most small differences.
 
 ## Robustness
 
@@ -668,7 +668,7 @@ type’s estimate:
 cao$plotSampleInfluence()
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-influence-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-influence-1.png" width="990" />
 
 No lung moves a shift by more than about one standard error, except in
 the sparsely measured populations (basal, myeloid, `PLIN2+ FB`,
@@ -687,7 +687,7 @@ in the model. Here the rows are ordered by condition:
 cao$plotFitDiagnostics("expression.shifts", color.by = "condition")
 ```
 
-![](natri_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png" width="990" />
 
 The PF lungs are redder than the controls in the macrophage, AT2,
 secretory and venous columns: they lie further from their fitted
@@ -702,7 +702,7 @@ fitted covariate:
 cao$plotFitDiagnostics("composition", color.by = "cohort")
 ```
 
-![](natri_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png" width="990" />
 
 No block of rows marks a center, a few lungs lie beyond three residuals
 in single cell types, and no lung moves a loading by a standard error:
@@ -718,7 +718,7 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "coho
                    cao$plotSampleDistances(values = "residual", color.by = "age", shape.by = "condition"), ncol = 3)
 ```
 
-![](natri_cacoa_files/figure-gfm/residual-maps-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />
 
 The center still structures the residuals: as a grouping term it is not
 fitted, but the permutations stay within centers, so its differences do
@@ -740,13 +740,13 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = sets, verbose = 
 cao$plotSensitivity()
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-sensitivity-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-sensitivity-1.png" width="990" />
 
 ``` r
 cao$plotSensitivity(analysis = "composition")
 ```
 
-![](natri_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png)<!-- -->
+<img src="natri_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png" width="990" />
 
 Every population keeps its expression result in all four models, and the
 composition is as stable: neither the center nor sex is behind the

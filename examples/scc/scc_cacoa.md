@@ -84,7 +84,7 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.2, alpha = 0.2)
 ```
 
-![](scc_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/embedding-1.png" width="990" />
 
 The keratinocytes separate by condition on the embedding; the immune and
 stromal populations mix more.
@@ -110,7 +110,7 @@ print(cao$checkDesign(test = "condition"))
 cao$plotDesign("balance")
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-design-balance-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-design-balance-1.png" width="990" />
 
 Every patient holds at most one sample per condition, so `patient` is a
 grouping factor rather than a covariate. The median UMI count is
@@ -129,20 +129,20 @@ cao$screenCovariates(covariates = c("condition", "patient", "n.cells", "median.u
 cao$plotCovariateScreen()
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-screen-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-screen-1.png" width="990" />
 
 ``` r
 cao$plotVariancePartition(c("condition", "patient"))
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-varpart-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-varpart-1.png" width="990" />
 
 ``` r
 cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-![](scc_cacoa_files/figure-gfm/metadata-separation-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/metadata-separation-1.png" width="660" />
 
 Once the condition is accounted for, the patient explains about as much
 of the between-sample variation as the condition in most cell types. On
@@ -156,7 +156,7 @@ cowplot::plot_grid(cao$plotSampleDistances(cell.type = "KC_Diff", color.by = "pa
                    cao$plotSampleDistances(space = "composition", color.by = "patient", shape.by = "condition"), ncol = 3)
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-sample-maps-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
 
 ### Setting the model
 
@@ -200,12 +200,11 @@ cao$estimateComposition(cells.to.remove = "TSK", random.baseline = TRUE, name = 
 ```
 
 ``` r
-cowplot::plot_grid(cao$plotComposition(name = "coda.unpaired", title = "unpaired: ~ condition"),
-                   cao$plotComposition(title = "paired: ~ condition + (1 | patient)"),
-                   cao$plotComposition(name = "coda.random", title = "random intercept per patient"), ncol = 3)
+cao$plotComposition(name = c("coda.unpaired", "coda", "coda.random"),
+                    title = c("unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "random intercept per patient"))
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-composition-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-composition-1.png" width="990" />
 
 The loadings hardly change; what changes is how far they stand out from
 the permutation null (grey bands). Comparing samples within patients
@@ -241,19 +240,19 @@ normal to tumor goes the same way in nearly every patient.
 cao$plotCompositionSamples(n.top = 8, pair.by = "patient")
 ```
 
-![](scc_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/composition-samples-1.png" width="990" />
 
 ``` r
 cao$plotContrastTree()
 ```
 
-![](scc_cacoa_files/figure-gfm/contrast-tree-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/contrast-tree-1.png" width="990" />
 
 ``` r
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-![](scc_cacoa_files/figure-gfm/predicted-proportions-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/predicted-proportions-1.png" width="990" />
 
 ### Cluster-free
 
@@ -268,14 +267,14 @@ cao$estimateDensityMap(formula = ~ condition, name = "density.unpaired")
 cao$plotDensityMap()
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-density-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-density-1.png" width="990" />
 
 ``` r
 cowplot::plot_grid(cao$plotDensityMap(name = "density.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
                    cao$plotDensityMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-density-pairing-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-density-pairing-1.png" width="990" />
 
 The density map finds the composition changes without the annotation:
 denser in the tumors are the plasmacytoid dendritic cells, the
@@ -298,12 +297,11 @@ cao$estimateExpressionShifts(formula = ~ condition + patient, name = "shifts.pat
 ```
 
 ``` r
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.unpaired", title = "unpaired: ~ condition"),
-                   cao$plotExpressionShifts(title = "paired: ~ condition + (1 | patient)"),
-                   cao$plotExpressionShifts(name = "shifts.patient", title = "patient as a factor"), ncol = 3)
+cao$plotExpressionShifts(name = c("shifts.unpaired", "expression.shifts", "shifts.patient"),
+                         title = c("unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "patient as a factor"))
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-shifts-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-shifts-1.png" width="990" />
 
 The tumor-only populations (`TSK`, `PDC`, B cells) cannot be tested.
 With the pairing, 12 of the 13 cell types with a measured shift change;
@@ -327,19 +325,19 @@ of 10 %):
 cao$plotExpressionShiftGenes()
 ```
 
-![](scc_cacoa_files/figure-gfm/shift-genes-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/shift-genes-1.png" width="605" />
 
 ``` r
 cao$plotExpressionShifts(effect = "var")
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-var-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-var-1.png" width="825" />
 
 ``` r
 cao$plotShiftDetail("Fibroblast")
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-shift-detail-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-shift-detail-1.png" width="990" />
 
 ### Cluster-free
 
@@ -356,14 +354,14 @@ cao$estimateShiftMap(formula = ~ condition, name = "shift.map.unpaired")
 cao$plotShiftMap()
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-shift-map-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-shift-map-1.png" width="990" />
 
 ``` r
 cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
                    cao$plotShiftMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-shift-map-pairing-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-shift-map-pairing-1.png" width="990" />
 
 As for the cluster-based shifts, the two models give nearly the same
 map.
@@ -381,7 +379,7 @@ cao.h$estimateShiftMap()
 cao.h$plotShiftMap()
 ```
 
-![](scc_cacoa_files/figure-gfm/shift-map-harmony-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/shift-map-harmony-1.png" width="990" />
 
 Per cell type, an exact permutation test of each map at the group level:
 the density and shift maps on the preprint’s graph, then the shift map
@@ -393,7 +391,7 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-![](scc_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/map-summary-1.png" width="990" />
 
 ``` r
 cao.h$estimateMapSummary("cluster.free.expr.shifts")
@@ -401,7 +399,7 @@ cowplot::plot_grid(cao$plotMapSummary("cluster.free.expr.shifts") + ggplot2::ggt
                    cao.h$plotMapSummary("cluster.free.expr.shifts") + ggplot2::ggtitle("Harmony graph"), ncol = 2)
 ```
 
-![](scc_cacoa_files/figure-gfm/map-summary-graphs-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/map-summary-graphs-1.png" width="990" />
 
 On both graphs, the shift map detects changes in every cell type. On the
 Harmony graph, the tumor-only B cells and plasmacytoid dendritic cells
@@ -432,7 +430,7 @@ cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 cao$plotGeneProgramScores()
 ```
 
-![](scc_cacoa_files/figure-gfm/gene-program-scores-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/gene-program-scores-1.png" width="990" />
 
 Per program, its genes most correlated with the program’s score:
 
@@ -467,7 +465,7 @@ The genes of program 1:
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
-![](scc_cacoa_files/figure-gfm/gene-program-genes-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/gene-program-genes-1.png" width="990" />
 
 To test the programs, the split-sample test finds them on a random half
 of the samples and tests each on the other half:
@@ -523,7 +521,7 @@ cowplot::plot_grid(cao$plotDECounts(name = "de.unpaired") + ggplot2::ggtitle("un
                    cao$plotDECounts(name = "de.fixed") + ggplot2::ggtitle("patient as a fixed factor"), ncol = 3)
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-de-counts-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-de-counts-1.png" width="990" />
 
 With the random intercept, more genes are found than without the pairing
 in every cell type with DE genes (in `KC_Diff`, about 4,900 against
@@ -534,7 +532,7 @@ keratinocytes, at the price of 9 of the 15 residual degrees of freedom.
 cao$plotVolcano(cell.types = "Fibroblast")
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-volcano-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-volcano-1.png" width="660" />
 
 Gene-set enrichment: GSEA over the GO biological processes on the genes
 ranked by their signed DE z-score:
@@ -548,14 +546,14 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.meth
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-gsea-up-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-gsea-up-1.png" width="990" />
 
 ``` r
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-gsea-down-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-gsea-down-1.png" width="990" />
 
 Up in the tumors: mitochondrial, ribosome-biogenesis and metabolic terms
 in the keratinocytes, pilosebaceous cells and melanocytes, interferon
@@ -568,7 +566,7 @@ translation in the immune cells. The top terms of the fibroblasts:
 cao$plotEnrichment(cell.type = "Fibroblast", name = "GSEA", genes = "up", n = 15)
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-gsea-fibroblast-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-gsea-fibroblast-1.png" width="880" />
 
 ## Robustness
 
@@ -586,7 +584,7 @@ from the model).
 cao$plotFitDiagnostics("expression.shifts", color.by = "median.umi")
 ```
 
-![](scc_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png" width="990" />
 
 For the shifts, one sample stands out: the normal skin of patient P10
 lies far from the other normal samples in the three keratinocyte states
@@ -600,7 +598,7 @@ tile), which the sensitivity check flags as “driven by one sample”.
 cao$plotFitDiagnostics("composition", color.by = "median.umi")
 ```
 
-![](scc_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png" width="990" />
 
 For the composition, the strongest residual patterns sit at the ends of
 the depth range: the deepest sample (P1’s tumor, few dendritic cells and
@@ -616,7 +614,7 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "medi
                    cao$plotSampleDistances(values = "residual", color.by = "n.cells", shape.by = "condition"), ncol = 2)
 ```
 
-![](scc_cacoa_files/figure-gfm/residual-maps-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />
 
 The technical summaries hardly structure the residual distances.
 
@@ -636,7 +634,7 @@ cao$checkSensitivity(covariate.sets = list(current = ~ condition + (1 | patient)
 cao$plotSensitivity()
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-sensitivity-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-sensitivity-1.png" width="990" />
 
 ``` r
 cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~ condition + (1 | patient), "unpaired" = ~ condition,
@@ -648,7 +646,7 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
 cao$plotSensitivity(analysis = "composition")
 ```
 
-![](scc_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png)<!-- -->
+<img src="scc_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png" width="990" />
 
 Adding the number of cells or the depth changes neither the shifts nor
 the loadings much.

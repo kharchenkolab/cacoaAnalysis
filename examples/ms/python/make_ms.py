@@ -22,7 +22,8 @@ What this notebook shows beyond the quick start:
 - a covariate that refines the tested one (`stage`), tested as two contrasts against control;
 - a cluster-free finding the cell types miss: a reactive tail of the astrocytes;
 - gene programs, differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.""")
-nb.code(f"""import anndata
+nb.code(f"""%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
+import anndata
 import numpy as np
 import pandas as pd
 from cacoa import tl, pl
@@ -66,11 +67,10 @@ nb.code("""parts = tl.variance_partition(adata, ["diagnosis", "Capbatch", "age"]
 pl.variance_partition(parts);""")
 nb.md("""The sample maps place the samples by their expression distances (one cell type, then all together) and by their composition:""")
 nb.code("""D23 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="EN-L2-3")
-pl.sample_map(D23, meta, color_by="Capbatch", shape_by="diagnosis", title="EN-L2-3");""")
-nb.code("""D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="diagnosis", shape_by="Seqbatch", title="all cell types");""")
-nb.code("""Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="diagnosis", shape_by="Seqbatch", title="composition");""")
+D = tl.sample_space(adata, "expression", sample_meta=meta)
+Dc = tl.sample_space(adata, "composition", sample_meta=meta)
+pl.sample_map([D23, D, Dc], meta, color_by=["Capbatch", "diagnosis", "diagnosis"], shape_by=["diagnosis", "Seqbatch", "Seqbatch"],
+              title=["EN-L2-3", "all cell types", "composition"]);""")
 nb.md("""Metadata separation, each column of the sample table on the distances combined over all cell types:""")
 nb.code("""sep = tl.screen_covariates(adata, sample_meta=meta, seed=1)
 pl.metadata_separation(sep);""")
@@ -111,8 +111,7 @@ lib = np.asarray(adata.X.sum(axis=1)).ravel()
 panels = {"density change (log2 FC)": dm.cells["effect"].reindex(adata.obs_names).to_numpy()}
 for g in ["GFAP", "CD44", "TNC"]:
     panels[g] = np.log1p(np.asarray(adata[:, g].X.todense()).ravel() / lib * 1e4)
-import matplotlib.pyplot as plt
-fig, axes = plt.subplots(2, 2, figsize=(10, 8), dpi=pl.DPI)
+fig, axes = pl.figure(7.5, 6.6, ncols=2, nrows=2)
 for ax, (title, v) in zip(axes.ravel(), panels.items()):
     pl.embedding(adata, v, title=title, symmetric=title.startswith("density"), size=2, ax=ax, show=False)
     ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[1], hi[1])""")
@@ -145,8 +144,7 @@ gene programs below.""")
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
 pl.shift_map(adata, sm);""")
 nb.md("""Per cell type, the group test of each map: the density map, then the shift map.""")
-nb.code("""pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);""")
+nb.code("""pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);""")
 nb.md("""#### Gene programs
 
 Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
@@ -209,11 +207,7 @@ pl.expression_shifts(sh_b, gsd=gs_b, title="~ diagnosis + (1 | Seqbatch)");""")
 nb.md("""With batch control the same magnitudes become significant in ten cell types: permuting the labels across batches moves the
 batch differences into the null distribution and widens it. The composition without batch control, with permutation within
 batches, and with a random intercept per batch:""")
-nb.code("""import matplotlib.pyplot as plt
-fig, axs = plt.subplots(1, 3, figsize=(17, 6.5))
-for ax, (c, title) in zip(axs, [(comp, "~ diagnosis"), (comp_b, "~ diagnosis + (1 | Seqbatch)"), (comp_r, "random intercept per Seqbatch")]):
-    pl.composition(c, center="none", title=title, ax=ax, show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.composition([comp, comp_b, comp_r], center="none", title=["~ diagnosis", "~ diagnosis + (1 | Seqbatch)", "random intercept per Seqbatch"]);""")
 nb.md("""For the composition it goes the other way: none of the 11 changes remains with permutation within batches, and five
 (EN-L2-3, EN-L4, IN-PV, IN-SV2C, microglia) with a random intercept per batch. The share of each cell type's log-ratio variance that lies between the
 batches, from the random-intercept fit:""")
@@ -221,12 +215,8 @@ nb.code("""comp_r.random["icc"].round(2)""")
 nb.md("""The batch structure inflates one result and hides another, depending on whether the batch differences end up in the
 estimate (the composition) or in the null distribution (the expression shifts). The cluster-free maps (adjusted z-scores)
 without (left) and with (right) control for the sequencing batch:""")
-nb.code("""fig, axs = plt.subplots(2, 2, figsize=(11, 10))
-pl.density_map(adata, dm, panels="z_adj", titles=["density: ~ diagnosis"], ax=axs[0, 0], show=False)
-pl.density_map(adata, dm_b, panels="z_adj", titles=["density: ~ diagnosis + (1 | Seqbatch)"], group_key=None, ax=axs[0, 1], show=False)
-pl.shift_map(adata, sm, panels="z_adj", titles=["expression shift: ~ diagnosis"], ax=axs[1, 0], show=False)
-pl.shift_map(adata, sm_b, panels="z_adj", titles=["expression shift: ~ diagnosis + (1 | Seqbatch)"], group_key=None, ax=axs[1, 1], show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.density_map(adata, [dm, dm_b], panels="z_adj", titles=["density: ~ diagnosis", "density: ~ diagnosis + (1 | Seqbatch)"])
+pl.shift_map(adata, [sm, sm_b], panels="z_adj", titles=["expression shift: ~ diagnosis", "expression shift: ~ diagnosis + (1 | Seqbatch)"]);""")
 nb.md("""With batch control the density map keeps the loss of the upper-layer neurons and the gains of the microglia and the astrocyte
 tail, with fewer significant cells; the expression-shift map becomes stronger in nearly every population. The maps repeat the per-type
 result: the batches hide expression differences and inflate composition differences.""")
@@ -237,9 +227,7 @@ One MS sample, `4_D9`, has no upper-layer excitatory neurons and the largest IN-
 nb.code("""keep = adata.obs["sample"] != "4_D9"
 sub, meta_sub = adata[keep.to_numpy()].copy(), meta.drop(index="4_D9")
 comp_x = tl.composition(sub, "~ diagnosis", "diagnosis", sample_meta=meta_sub, n_randomizations=N_PERM)
-fig, axs = plt.subplots(1, 2, figsize=(14, 6.5))
-pl.composition(comp, title="all samples", ax=axs[0], show=False); pl.composition(comp_x, title="without 4_D9", ax=axs[1], show=False)
-plt.tight_layout(); plt.show()""")
+pl.composition([comp, comp_x], title=["all samples", "without 4_D9"]);""")
 
 nb.md("""### Lesion stage
 
@@ -259,8 +247,7 @@ How much each sample moves each shift when it is left out:""")
 nb.code("""pl.sample_influence(sh, meta);""")
 nb.md("""The sample distances that remain after the diagnosis is accounted for, colored by covariates not in the model:""")
 nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["diagnosis"])
-for col in ["Seqbatch", "region", "RIN"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="diagnosis", title="residual after the model", adjusted=["diagnosis"])""")
+pl.sample_map([D_res] * 3, meta, color_by=["Seqbatch", "region", "RIN"], shape_by="diagnosis", title="residual after the model", adjusted=["diagnosis"]);""")
 nb.md("""The fit diagnostics show, for each sample and cell type, how far the sample lies from its fitted position (left) and how much
 it moves the estimate (right). Things to look for: a row that stands out in every cell type (a sample unlike the rest of its
 group), rows that move together (samples that share something the model does not include, such as a batch), and one condition

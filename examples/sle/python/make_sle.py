@@ -23,7 +23,8 @@ What this notebook shows beyond the quick start:
 - a contrast that **cannot be separated from the processing cohort** (flare against managed disease), and how the model report
   and a check on the healthy donors show it;
 - differential expression (limma-voom) and gene-set enrichment (the interferon signature of SLE), next to the expression shifts.""")
-nb.code(f"""import anndata
+nb.code(f"""%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
+import anndata
 import matplotlib.pyplot as plt
 import pandas as pd
 from cacoa import tl, pl
@@ -77,9 +78,8 @@ pl.metadata_separation(sep);""")
 nb.md("""The sample maps place the donors by the distances of their profiles (all cell types, composition); color is the cohort,
 shape the condition:""")
 nb.code("""D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="cohort", shape_by="condition", title="all cell types");""")
-nb.code("""Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="cohort", shape_by="condition", title="composition");""")
+Dc = tl.sample_space(adata, "composition", sample_meta=meta)
+pl.sample_map([D, Dc], meta, color_by="cohort", shape_by="condition", title=["all cell types", "composition"]);""")
 nb.md("""The donors group by cohort first (`C1` and `C4` apart from `C2`; 17 % of the distances) and by condition within a cohort
 (6 %). The composition is much less structured by the cohort.""")
 
@@ -104,9 +104,7 @@ nb.md("""## Composition
 The composition test under both models:""")
 nb.code("""comp = tl.composition(adata, model, n_randomizations=N_PERM)
 comp_plain = tl.composition(adata, plain, n_randomizations=N_PERM)
-fig, axs = plt.subplots(1, 2, figsize=(15, 6))
-pl.composition(comp_plain, title="unadjusted: ~ condition", ax=axs[0], show=False)
-pl.composition(comp, title=f"adjusted: {FORMULA}", ax=axs[1]);""")
+pl.composition([comp_plain, comp], title=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);""")
 nb.md("""Both models find the expansion of the classical monocytes and proliferating cells and the loss of CD4 T, B and NK cells. They
 differ in the plasmacytoid dendritic cells (`pDC`): depleted without adjustment, not with it. The sensitivity
 analysis below traces this to the grouping term.
@@ -122,9 +120,7 @@ nb.md("""### Cluster-free
 The density map under both models (adjusted z-scores; outlined: regions called):""")
 nb.code("""dm = tl.density_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
 dm_plain = tl.density_map(adata, plain, n_permutations=N_PERM, n_cores=N_CORES)
-fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
-pl.density_map(adata, dm_plain, panels=("z_adj",), ax=[axs[0]], titles=["unadjusted: ~ condition"], show=False)
-pl.density_map(adata, dm, panels=("z_adj",), group_key=None, ax=[axs[1]], titles=[f"adjusted: {FORMULA}"]);""")
+pl.density_map(adata, [dm_plain, dm], panels="z_adj", titles=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);""")
 nb.md("""The two models differ most here. Without adjustment the map finds significant changes across the whole embedding: the monocyte
 gain and the CD4 T-cell loss, and also lower density in the NK, B and plasmacytoid dendritic cells, higher in the proliferating
 cells, and a mix of gains and losses in the CD8 T cells. With adjustment, only the monocyte gain and the CD4 T-cell loss remain.
@@ -140,9 +136,7 @@ nb.code("""gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
 sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
 gs_plain = tl.expression_shifts(adata, plain, n_permutations=N_PERM)
 sh_plain = tl.expression_shifts(adata, plain, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-fig, axs = plt.subplots(1, 2, figsize=(15, 6))
-pl.expression_shifts(sh_plain, gsd=gs_plain, show_genes=False, title="unadjusted: ~ condition", ax=axs[0], show=False)
-pl.expression_shifts(sh, gsd=gs, show_genes=False, title=f"adjusted: {FORMULA}", ax=axs[1]);""")
+pl.expression_shifts([sh_plain, sh], gsd=[gs_plain, gs], title=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);""")
 nb.md("""All seven major populations shift under both models, the classical monocytes and CD4 T cells most, the conventional dendritic
 cells and NK cells least. The adjustment shrinks the magnitudes somewhat. The plasmacytoid dendritic cells shift only without
 adjustment, from a handful of donors with enough cells.""")
@@ -158,14 +152,11 @@ nb.md("""### Cluster-free
 The expression-shift map under both models (adjusted z-scores):""")
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
 sm_plain = tl.shift_map(adata, plain, n_permutations=N_PERM, n_cores=N_CORES)
-fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
-pl.shift_map(adata, sm_plain, panels=("z_adj",), ax=[axs[0]], titles=["unadjusted: ~ condition"], show=False)
-pl.shift_map(adata, sm, panels=("z_adj",), group_key=None, ax=[axs[1]], titles=[f"adjusted: {FORMULA}"]);""")
+pl.shift_map(adata, [sm_plain, sm], panels="z_adj", titles=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);""")
 nb.md("""The shift map finds significant changes in nearly every cell under both models: the expression change of SLE reaches every
 population, with or without adjustment.""")
 nb.md("""Per cell type, a group-level test of each map (adjusted model): the density map, then the shift map.""")
-nb.code("""pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);""")
+nb.code("""pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);""")
 nb.md("""The shift summaries are significant for every population. The density summaries largely repeat the composition and differ
 from it for the CD8 T cells (density lost, loading not significant) and the NK cells (depleted in the composition, no significant
 density change).""")
@@ -266,8 +257,7 @@ nb.md("""No donor changes a loading by a standard error.""")
 nb.md("""The donor distances left after the model's fixed part (condition, age, ancestry) is removed, colored by variables not included
 in the model:""")
 nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition", "age", "ethnicity"])
-for col in ["cohort", "sex", "disease_state"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition", "age", "ethnicity"])""")
+pl.sample_map([D_res] * 3, meta, color_by=["cohort", "sex", "disease_state"], shape_by="condition", title="residual after the model", adjusted=["condition", "age", "ethnicity"]);""")
 
 nb.md("""## Summary
 

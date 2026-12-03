@@ -11,7 +11,7 @@ params:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, message = FALSE, warning = FALSE, comment = "")
+knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, fig.retina = 2, message = FALSE, warning = FALSE, comment = "")
 gsea.available <- file.exists(params$inputs) &&
   all(vapply(c("clusterProfiler", "DOSE", "fgsea", "org.Hs.eg.db"), requireNamespace, logical(1), quietly = TRUE))
 ```
@@ -44,13 +44,21 @@ d <- readRDS(params$inputs)
 d$sample.meta
 ```
 
+```{r figure-sizes, include = FALSE}
+# figure sizes for a notebook page (at most 9 x 7 inches): maps take the embedding's aspect, charts one row per cell type
+emb.aspect <- function(emb) { r <- apply(emb[, 1:2], 2, function(x) diff(range(x, na.rm = TRUE))); min(max(r[2] / r[1], 0.6), 1.5) }
+map.height <- function(n.panels, emb = d$embedding, rows = 1) min(rows * ((9 - 0.3 * n.panels) / n.panels * emb.aspect(emb) + 0.5), 7)
+chart.height <- function(n = nlevels(as.factor(d$cell.groups))) min(0.2 * n + 1.9, 7)
+sens.height <- function(n = nlevels(as.factor(d$cell.groups))) min(ceiling(min(n, 12) / 3) * 1.55 + 1.3, 7)   # plotSensitivity(): at most 12 panels, 3 a row
+```
+
 ```{r construct}
 cao <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
                  embedding = d$embedding, graph = d$graph, n.cores = params$n.cores, verbose = FALSE)
 cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
-```{r embedding, fig.width = 11, fig.height = 5}
+```{r embedding, fig.width = 9, fig.height = map.height(2, d$embedding)}
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.2, alpha = 0.2)
 ```
 
@@ -96,7 +104,7 @@ Once the condition is accounted for, the patient explains about as much of the b
 cell types. On its own it explains nothing: the tumor-normal difference dominates the distances, and the patient differences show
 only within each arm. On the sample maps the condition separates the arms along the first axis:
 
-```{r plot-sample-maps, fig.width = 15, fig.height = 4}
+```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(cell.type = "KC_Diff", color.by = "patient", shape.by = "condition"),
                    cao$plotSampleDistances(color.by = "patient", shape.by = "condition"),
                    cao$plotSampleDistances(space = "composition", color.by = "patient", shape.by = "condition"), ncol = 3)
@@ -130,10 +138,9 @@ cao$estimateComposition(cells.to.remove = "TSK", formula = ~ condition, name = "
 cao$estimateComposition(cells.to.remove = "TSK", random.baseline = TRUE, name = "coda.random")
 ```
 
-```{r plot-composition, fig.width = 16, fig.height = 6.5}
-cowplot::plot_grid(cao$plotComposition(name = "coda.unpaired", title = "unpaired: ~ condition"),
-                   cao$plotComposition(title = "paired: ~ condition + (1 | patient)"),
-                   cao$plotComposition(name = "coda.random", title = "random intercept per patient"), ncol = 3)
+```{r plot-composition, fig.width = 9, fig.height = chart.height()}
+cao$plotComposition(name = c("coda.unpaired", "coda", "coda.random"),
+                    title = c("unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "random intercept per patient"))
 ```
 
 The loadings hardly change; what changes is how far they stand out from the permutation null (grey bands). Comparing samples
@@ -149,15 +156,15 @@ round(cao$test.results$coda.random$random$icc, 2)
 Each patient's two samples joined by a line show what the pairing uses: the patients differ widely in their proportions, but the
 change from normal to tumor goes the same way in nearly every patient.
 
-```{r composition-samples, fig.width = 13, fig.height = 8.5}
+```{r composition-samples, fig.width = 9, fig.height = 7}
 cao$plotCompositionSamples(n.top = 8, pair.by = "patient")
 ```
 
-```{r contrast-tree, fig.width = 10, fig.height = 6}
+```{r contrast-tree, fig.width = 9, fig.height = 6}
 cao$plotContrastTree()
 ```
 
-```{r predicted-proportions, fig.width = 10, fig.height = 4.5}
+```{r predicted-proportions, fig.width = 9, fig.height = 4.5}
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
@@ -170,11 +177,11 @@ cao$estimateDensityMap()
 cao$estimateDensityMap(formula = ~ condition, name = "density.unpaired")
 ```
 
-```{r plot-density, fig.width = 13, fig.height = 4.6}
+```{r plot-density, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$plotDensityMap()
 ```
 
-```{r plot-density-pairing, fig.width = 11, fig.height = 5}
+```{r plot-density-pairing, fig.width = 9, fig.height = map.height(2, d$embedding, rows = 1)}
 cowplot::plot_grid(cao$plotDensityMap(name = "density.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
                    cao$plotDensityMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
 ```
@@ -195,10 +202,9 @@ cao$estimateExpressionShifts(formula = ~ condition, name = "shifts.unpaired")
 cao$estimateExpressionShifts(formula = ~ condition + patient, name = "shifts.patient")
 ```
 
-```{r plot-shifts, fig.width = 24, fig.height = 6.5}
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.unpaired", title = "unpaired: ~ condition"),
-                   cao$plotExpressionShifts(title = "paired: ~ condition + (1 | patient)"),
-                   cao$plotExpressionShifts(name = "shifts.patient", title = "patient as a factor"), ncol = 3)
+```{r plot-shifts, fig.width = 9, fig.height = chart.height()}
+cao$plotExpressionShifts(name = c("shifts.unpaired", "expression.shifts", "shifts.patient"),
+                         title = c("unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "patient as a factor"))
 ```
 
 The tumor-only populations (`TSK`, `PDC`, B cells) cannot be tested. With the pairing, 12 of the 13 cell types with a measured
@@ -209,15 +215,15 @@ shrinks once the patients are removed) but leaves 6 residual degrees of freedom,
 
 The genes behind the largest shifts (dots: changed at a gene-level FDR of 10 %):
 
-```{r shift-genes, fig.width = 7, fig.height = 8}
+```{r shift-genes, fig.width = 5.5, fig.height = 6}
 cao$plotExpressionShiftGenes()
 ```
 
-```{r plot-var, fig.width = 8, fig.height = 6}
+```{r plot-var, fig.width = 7.5, fig.height = chart.height()}
 cao$plotExpressionShifts(effect = "var")
 ```
 
-```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
+```{r plot-shift-detail, fig.width = 9, fig.height = 3.8}
 cao$plotShiftDetail("Fibroblast")
 ```
 
@@ -231,11 +237,11 @@ cao$estimateShiftMap(keep.genes = TRUE)
 cao$estimateShiftMap(formula = ~ condition, name = "shift.map.unpaired")
 ```
 
-```{r plot-shift-map, fig.width = 13, fig.height = 4.6}
+```{r plot-shift-map, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$plotShiftMap()
 ```
 
-```{r plot-shift-map-pairing, fig.width = 11, fig.height = 5}
+```{r plot-shift-map-pairing, fig.width = 9, fig.height = map.height(2, d$embedding, rows = 1)}
 cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
                    cao$plotShiftMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
 ```
@@ -246,7 +252,7 @@ As for the cluster-based shifts, the two models give nearly the same map.
 
 Here we compute the same map on a Harmony graph of the same cells:
 
-```{r shift-map-harmony, fig.width = 13, fig.height = 4.6}
+```{r shift-map-harmony, fig.width = 9, fig.height = map.height(3, d$alternatives$harmony$embedding)}
 cao.h <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
                    embedding = d$alternatives$harmony$embedding, graph = d$alternatives$harmony$graph, n.cores = params$n.cores, verbose = FALSE)
 cao.h$setOptions(n.permutations = params$n.permutations, seed = 1)
@@ -258,13 +264,13 @@ cao.h$plotShiftMap()
 Per cell type, an exact permutation test of each map at the group level: the density and shift maps on the preprint's graph, then the shift map on
 both graphs.
 
-```{r map-summary, fig.width = 11, fig.height = 4.5}
+```{r map-summary, fig.width = 9, fig.height = chart.height()}
 cao$estimateMapSummary("cell.density")
 cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-```{r map-summary-graphs, fig.width = 11, fig.height = 4.5}
+```{r map-summary-graphs, fig.width = 9, fig.height = chart.height()}
 cao.h$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cluster.free.expr.shifts") + ggplot2::ggtitle("preprint graph"),
                    cao.h$plotMapSummary("cluster.free.expr.shifts") + ggplot2::ggtitle("Harmony graph"), ncol = 2)
@@ -287,7 +293,7 @@ broadest; they are found and described on the same data, so they are descriptive
 cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 ```
 
-```{r gene-program-scores, fig.width = 13, fig.height = 9}
+```{r gene-program-scores, fig.width = 9, fig.height = map.height(4, rows = 3)}
 cao$plotGeneProgramScores()
 ```
 
@@ -305,7 +311,7 @@ of activated keratinocytes `KRT6B` and `GJB2`.
 
 The genes of program 1:
 
-```{r gene-program-genes, fig.width = 12, fig.height = 11}
+```{r gene-program-genes, fig.width = 9, fig.height = map.height(3, rows = 3)}
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
@@ -331,7 +337,7 @@ cao$estimateDEPerCellType(test = "limma-voom", formula = ~ condition + patient, 
 head(cao$test.results$de[["KC_Diff"]]$res[, c("Gene", "log2FoldChange", "pvalue", "padj", "CellFrac")], 10)
 ```
 
-```{r plot-de-counts, fig.width = 15, fig.height = 4.5}
+```{r plot-de-counts, fig.width = 9, fig.height = 4.5}
 cowplot::plot_grid(cao$plotDECounts(name = "de.unpaired") + ggplot2::ggtitle("unpaired"),
                    cao$plotDECounts() + ggplot2::ggtitle("random intercept per patient"),
                    cao$plotDECounts(name = "de.fixed") + ggplot2::ggtitle("patient as a fixed factor"), ncol = 3)
@@ -351,12 +357,12 @@ Gene-set enrichment: GSEA over the GO biological processes on the genes ranked b
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
 ```
 
-```{r plot-gsea-up, eval = gsea.available, fig.width = 10, fig.height = 7}
+```{r plot-gsea-up, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-```{r plot-gsea-down, eval = gsea.available, fig.width = 10, fig.height = 7}
+```{r plot-gsea-down, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
@@ -379,7 +385,7 @@ it out moves the estimate (right); the samples are ordered and colored by their 
 many dark tiles (one sample driving several results), a column (a cell type the model fits poorly), or a gradient along the
 color (a technical covariate missing from the model).
 
-```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
+```{r fit-diagnostics-shifts, fig.width = 9, fig.height = 6}
 cao$plotFitDiagnostics("expression.shifts", color.by = "median.umi")
 ```
 
@@ -388,7 +394,7 @@ keratinocyte states and moves their shifts by about one standard error each; the
 well away from zero without it (the leave-one-out ranges in the sensitivity plot below). The melanocyte shift rests mostly on one
 tumor, P2's (the dark influence tile), which the sensitivity check flags as "driven by one sample".
 
-```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
+```{r fit-diagnostics-composition, fig.width = 9, fig.height = 6}
 cao$plotFitDiagnostics("composition", color.by = "median.umi")
 ```
 
@@ -398,7 +404,7 @@ quality filters; the sensitivity check below adds it to the model.
 
 The sample distances left after the condition is removed, colored by the technical summaries:
 
-```{r residual-maps, fig.width = 11, fig.height = 4.5}
+```{r residual-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "condition"),
                    cao$plotSampleDistances(values = "residual", color.by = "n.cells", shape.by = "condition"), ncol = 2)
 ```
@@ -416,7 +422,7 @@ cao$checkSensitivity(covariate.sets = list(current = ~ condition + (1 | patient)
                                            "plus median.umi" = ~ condition + median.umi + (1 | patient)))
 ```
 
-```{r plot-sensitivity, fig.width = 12, fig.height = 10}
+```{r plot-sensitivity, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity()
 ```
 
@@ -426,7 +432,7 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
                                                                      "plus median.umi" = ~ condition + median.umi + (1 | patient)))
 ```
 
-```{r plot-sensitivity-composition, fig.width = 12, fig.height = 9}
+```{r plot-sensitivity-composition, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity(analysis = "composition")
 ```
 

@@ -16,11 +16,12 @@ What this notebook shows beyond the quick start:
 
 
 ```python
+%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
 import anndata
 import matplotlib.pyplot as plt
 import pandas as pd
 from cacoa import tl, pl
-N_CORES, N_PERM = 4, 999
+N_CORES, N_PERM = 16, 999
 ```
 
 ## Initialization
@@ -157,7 +158,7 @@ pl.embeddings(adata, ["cell_type", "age"], titles=["cell type", "donor age"]);
 
 
     
-![png](onek1k_cacoa_files/output_4_0.png)
+<img src="onek1k_cacoa_files/output_4_0.png" width="974" />
     
 
 
@@ -177,7 +178,7 @@ pl.design_associations(meta, covariates=covs, test="age");
 
 
     
-![png](onek1k_cacoa_files/output_6_0.png)
+<img src="onek1k_cacoa_files/output_6_0.png" width="593" />
     
 
 
@@ -188,7 +189,7 @@ pl.design_balance(meta, "age", covariates=covs[1:]);
 
 
     
-![png](onek1k_cacoa_files/output_7_0.png)
+<img src="onek1k_cacoa_files/output_7_0.png" width="974" />
     
 
 
@@ -208,7 +209,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](onek1k_cacoa_files/output_9_0.png)
+<img src="onek1k_cacoa_files/output_9_0.png" width="913" />
     
 
 
@@ -219,7 +220,7 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](onek1k_cacoa_files/output_10_0.png)
+<img src="onek1k_cacoa_files/output_10_0.png" width="758" />
     
 
 
@@ -231,7 +232,7 @@ pl.variance_partition(parts);
 
 
     
-![png](onek1k_cacoa_files/output_11_0.png)
+<img src="onek1k_cacoa_files/output_11_0.png" width="813" />
     
 
 
@@ -243,16 +244,12 @@ and of the composition.
 D8 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="CD8 Naive")
 D = tl.sample_space(adata, "expression", sample_meta=meta)
 Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-fig, axs = plt.subplots(1, 3, figsize=(17, 4.6))
-pl.sample_map(D8, meta, color_by="age", shape_by="sex", title="CD8 Naive", ax=axs[0], show=False)
-pl.sample_map(D, meta, color_by="age", shape_by="sex", title="expression, all cell types", ax=axs[1], show=False)
-pl.sample_map(Dc, meta, color_by="age", shape_by="sex", title="composition", ax=axs[2], show=False)
-plt.tight_layout(); plt.show()
+pl.sample_map([D8, D, Dc], meta, color_by="age", shape_by="sex", title=["CD8 Naive", "expression, all cell types", "composition"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_13_0.png)
+<img src="onek1k_cacoa_files/output_13_0.png" width="970" />
     
 
 
@@ -261,16 +258,13 @@ depth and by the pool:
 
 
 ```python
-fig, axs = plt.subplots(1, 3, figsize=(17, 4.6))
-pl.sample_map(D, meta, color_by="median.umi", shape_by="sex", title="expression, all cell types", ax=axs[0], show=False)
-pl.sample_map(D, meta, color_by="pool.number", shape_by="sex", title="expression, all cell types", ax=axs[1], show=False)
-pl.sample_map(Dc, meta, color_by="median.umi", shape_by="sex", title="composition", ax=axs[2], show=False)
-plt.tight_layout(); plt.show()
+pl.sample_map([D, D, Dc], meta, color_by=["median.umi", "pool.number", "median.umi"], shape_by="sex",
+              title=["expression, all cell types", "expression, all cell types", "composition"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_15_0.png)
+<img src="onek1k_cacoa_files/output_15_0.png" width="970" />
     
 
 
@@ -289,7 +283,7 @@ pl.metadata_separation(sep);
 
 
     
-![png](onek1k_cacoa_files/output_17_0.png)
+<img src="onek1k_cacoa_files/output_17_0.png" width="513" />
     
 
 
@@ -333,7 +327,7 @@ pl.composition(comp);
 
 
     
-![png](onek1k_cacoa_files/output_21_0.png)
+<img src="onek1k_cacoa_files/output_21_0.png" width="865" />
     
 
 
@@ -347,7 +341,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](onek1k_cacoa_files/output_23_0.png)
+<img src="onek1k_cacoa_files/output_23_0.png" width="920" />
     
 
 
@@ -360,7 +354,7 @@ pl.composition_samples(comp, n_top=8, shape_by="sex", sample_meta=meta);
 
 
     
-![png](onek1k_cacoa_files/output_25_0.png)
+<img src="onek1k_cacoa_files/output_25_0.png" width="1060" />
     
 
 
@@ -378,7 +372,7 @@ pl.density_map(adata, dm);
 
 
     
-![png](onek1k_cacoa_files/output_27_0.png)
+<img src="onek1k_cacoa_files/output_27_0.png" width="972" />
     
 
 
@@ -401,7 +395,7 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](onek1k_cacoa_files/output_29_0.png)
+<img src="onek1k_cacoa_files/output_29_0.png" width="904" />
     
 
 
@@ -415,7 +409,7 @@ pl.shift_genes(gs);
 
 
     
-![png](onek1k_cacoa_files/output_31_0.png)
+<img src="onek1k_cacoa_files/output_31_0.png" width="588" />
     
 
 
@@ -429,7 +423,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](onek1k_cacoa_files/output_33_0.png)
+<img src="onek1k_cacoa_files/output_33_0.png" width="857" />
     
 
 
@@ -440,7 +434,7 @@ pl.shift_detail(sh, "CD4 Naive", meta);
 
 
     
-![png](onek1k_cacoa_files/output_34_0.png)
+<img src="onek1k_cacoa_files/output_34_0.png" width="979" />
     
 
 
@@ -456,7 +450,7 @@ pl.shift_map(adata, sm);
 
 
     
-![png](onek1k_cacoa_files/output_36_0.png)
+<img src="onek1k_cacoa_files/output_36_0.png" width="972" />
     
 
 
@@ -464,19 +458,12 @@ Per cell type, both maps summarized by a group-level permutation test:
 
 
 ```python
-pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
+pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_38_0.png)
-    
-
-
-
-    
-![png](onek1k_cacoa_files/output_38_1.png)
+<img src="onek1k_cacoa_files/output_38_0.png" width="977" />
     
 
 
@@ -673,7 +660,7 @@ pl.de_counts(de);
 
 
     
-![png](onek1k_cacoa_files/output_41_0.png)
+<img src="onek1k_cacoa_files/output_41_0.png" width="977" />
     
 
 
@@ -686,7 +673,7 @@ pl.volcano(de, "CD4 Naive");
 
 
     
-![png](onek1k_cacoa_files/output_43_0.png)
+<img src="onek1k_cacoa_files/output_43_0.png" width="603" />
     
 
 
@@ -700,7 +687,7 @@ pl.enrichment(enr);
 
 
     
-![png](onek1k_cacoa_files/output_45_0.png)
+<img src="onek1k_cacoa_files/output_45_0.png" width="1264" />
     
 
 
@@ -721,29 +708,23 @@ gs_g = tl.expression_shifts(adata, model_g, n_permutations=N_PERM)
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(15, 7.5))
-pl.composition(comp, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool), per decade", loc="left", fontweight="bold")
-pl.composition(comp_g, ax=axs[1], show=False); axs[1].set_title("~ age_group + sex + (1 | pool), median split", loc="left", fontweight="bold")
-plt.tight_layout(); plt.show()
+pl.composition([comp, comp_g], title=["~ age + sex + (1 | pool), per decade", "~ age_group + sex + (1 | pool), median split"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_48_0.png)
+<img src="onek1k_cacoa_files/output_48_0.png" width="1004" />
     
 
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(15, 6.5))
-pl.expression_shifts(gs, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool), per decade", loc="left", fontweight="bold")
-pl.expression_shifts(gs_g, ax=axs[1], show=False); axs[1].set_title("~ age_group + sex + (1 | pool), median split", loc="left", fontweight="bold")
-plt.tight_layout(); plt.show()
+pl.expression_shifts([gs, gs_g], title=["~ age + sex + (1 | pool), per decade", "~ age_group + sex + (1 | pool), median split"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_49_0.png)
+<img src="onek1k_cacoa_files/output_49_0.png" width="976" />
     
 
 
@@ -758,15 +739,12 @@ For the DE, the pool can also be fitted as a fixed factor (69 parameters for 200
 
 ```python
 de_fixed = tl.de_per_cell_type(adata, "~ age_decades + sex + pool", "age_decades", sample_meta=meta, method="limma-voom")
-fig, axs = plt.subplots(1, 2, figsize=(14, 4.5))
-pl.de_counts(de, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool): pool as a random effect", loc="left", fontweight="bold")
-pl.de_counts(de_fixed, ax=axs[1], show=False); axs[1].set_title("~ age + sex + pool: pool as a fixed effect", loc="left", fontweight="bold")
-plt.tight_layout(); plt.show()
+pl.de_counts([de, de_fixed], title=["~ age + sex + (1 | pool): pool as a random effect", "~ age + sex + pool: pool as a fixed effect"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_51_0.png)
+<img src="onek1k_cacoa_files/output_51_0.png" width="977" />
     
 
 
@@ -799,7 +777,7 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](onek1k_cacoa_files/output_55_0.png)
+<img src="onek1k_cacoa_files/output_55_0.png" width="909" />
     
 
 
@@ -814,7 +792,7 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](onek1k_cacoa_files/output_57_0.png)
+<img src="onek1k_cacoa_files/output_57_0.png" width="972" />
     
 
 
@@ -825,7 +803,7 @@ pl.fit_diagnostics(comp, meta);
 
 
     
-![png](onek1k_cacoa_files/output_58_0.png)
+<img src="onek1k_cacoa_files/output_58_0.png" width="974" />
     
 
 
@@ -834,15 +812,12 @@ The donor distances left once age and sex are removed, colored by variables not 
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["age_decades", "sex"])
-fig, axs = plt.subplots(1, 2, figsize=(12, 4.6))
-pl.sample_map(D_res, meta, color_by="median.umi", shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"], ax=axs[0], show=False)
-pl.sample_map(D_res, meta, color_by="pool.number", shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"], ax=axs[1], show=False)
-plt.tight_layout(); plt.show()
+pl.sample_map([D_res, D_res], meta, color_by=["median.umi", "pool.number"], shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"]);
 ```
 
 
     
-![png](onek1k_cacoa_files/output_60_0.png)
+<img src="onek1k_cacoa_files/output_60_0.png" width="958" />
     
 
 
@@ -862,7 +837,7 @@ pl.sensitivity(sens);
 
 
     
-![png](onek1k_cacoa_files/output_62_0.png)
+<img src="onek1k_cacoa_files/output_62_0.png" width="991" />
     
 
 
@@ -874,7 +849,7 @@ pl.sensitivity(csens);
 
 
     
-![png](onek1k_cacoa_files/output_63_0.png)
+<img src="onek1k_cacoa_files/output_63_0.png" width="991" />
     
 
 

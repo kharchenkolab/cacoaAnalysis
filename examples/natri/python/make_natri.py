@@ -25,7 +25,8 @@ What this notebook shows beyond the quick start:
   common age range;
 - a comparison **within the patients** (IPF against the other interstitial lung diseases) with the controls kept in the model;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.""")
-nb.code(f"""import anndata
+nb.code(f"""%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
+import anndata
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -74,11 +75,9 @@ nb.md("""In most cell types the center explains more than the condition.
 
 The sample maps: the lungs placed by the distances between their AT2 profiles, all cell types together, and the composition.""")
 nb.code("""D_at2 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="AT2")
-pl.sample_map(D_at2, meta, color_by="cohort", shape_by="condition", title="AT2");""")
-nb.code("""D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="age", shape_by="condition", title="all cell types");""")
-nb.code("""Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="cohort", shape_by="condition", title="composition");""")
+D = tl.sample_space(adata, "expression", sample_meta=meta)
+Dc = tl.sample_space(adata, "composition", sample_meta=meta)
+pl.sample_map([D_at2, D, Dc], meta, color_by=["cohort", "age", "cohort"], shape_by="condition", title=["AT2", "all cell types", "composition"]);""")
 nb.md("""The AT2 profiles separate the lungs by both condition and center; over all cell types, condition and age order the lungs along
 the same direction.
 
@@ -138,8 +137,7 @@ nb.md("""The expression-shift map tests every neighborhood with the same per-gen
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
 pl.shift_map(adata, sm);""")
 nb.md("""The disease shifts expression throughout the lung. Both maps per cell type, by a group-level test of the type's mean statistic:""")
-nb.code("""pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);""")
+nb.code("""pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);""")
 
 nb.md("""## Differential expression and its function
 
@@ -182,23 +180,14 @@ for r, samples in ranges.items():
         if r == "all":
             maps[k] = (ad_r, tl.density_map(ad_r, m, n_permutations=N_PERM, n_cores=N_CORES), tl.shift_map(ad_r, m, n_permutations=N_PERM, n_cores=N_CORES))""")
 nb.md("""The composition on all 97 lungs, without (left) and with (right) adjustment for age:""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(15, 9))
-for ax, k, t in zip(axs, ["all.plain", "all.age"], [formulas["plain"], formulas["age"]]):
-    pl.composition(fits[k][0], title=t, ax=ax, show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.composition([fits["all.plain"][0], fits["all.age"][0]], title=[formulas["plain"], formulas["age"]]);""")
 nb.md("""The expression shifts, without (left) and with (right) adjustment for age:""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(15, 8))
-for ax, k, t in zip(axs, ["all.plain", "all.age"], [formulas["plain"], formulas["age"]]):
-    pl.expression_shifts(fits[k][1], gsd=fits[k][2], show_genes=False, title=t, ax=ax, show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.expression_shifts([fits["all.plain"][1], fits["all.age"][1]], gsd=[fits["all.plain"][2], fits["all.age"][2]], title=[formulas["plain"], formulas["age"]]);""")
 nb.md("""The cluster-free maps (adjusted z-scores) without (left) and with (right) adjustment for age: density (top) and expression
 shifts (bottom).""")
-nb.code("""fig, axs = plt.subplots(2, 2, figsize=(12, 11))
-for j, (k, t) in enumerate([("plain", "unadjusted for age"), ("age", "adjusted for age")]):
-    ad_r, dm_r, sm_r = maps[k]
-    pl.density_map(ad_r, dm_r, panels=("z_adj",), ax=[axs[0, j]], titles=[f"density, {t}"], show=False)
-    pl.shift_map(ad_r, sm_r, panels=("z_adj",), ax=[axs[1, j]], titles=[f"expression shift, {t}"], show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""ads = [maps["plain"][0], maps["age"][0]]   # the cells of each model's samples
+pl.density_map(ads, [maps["plain"][1], maps["age"][1]], panels="z_adj", titles=["density, unadjusted for age", "density, adjusted for age"])
+pl.shift_map(ads, [maps["plain"][2], maps["age"][2]], panels="z_adj", titles=["expression shift, unadjusted for age", "expression shift, adjusted for age"]);""")
 nb.md("""Adjusting for age leaves the strongest changes (AT1, AT2, basal and `KRT5-KRT17+` cells) at about the same size but widens
 every interval, because age absorbs part of the variation associated with the condition: the secretory, ciliated, mesothelial,
 dendritic, capillary, lymphatic and activated myofibroblast changes lose significance, and the T-cell loading moves from about
@@ -243,10 +232,8 @@ nb.code("""model_sub = tl.set_model(adata, "~ subtype + sex + (1 | cohort)", "su
 comp_sub = tl.composition(adata, model_sub, n_randomizations=N_PERM)
 gs_sub = tl.expression_shifts(adata, model_sub, n_permutations=N_PERM)
 sh_sub = tl.expression_shifts(adata, model_sub, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-fig, axs = plt.subplots(1, 2, figsize=(16, 9))
-pl.composition(comp_sub, title="composition", ax=axs[0], show=False)
-pl.expression_shifts(sh_sub, gsd=gs_sub, show_genes=False, title="expression shifts", ax=axs[1], show=False)
-plt.tight_layout(); plt.show()""")
+pl.composition(comp_sub, title="composition")
+pl.expression_shifts(sh_sub, gsd=gs_sub, show_genes=False, title="expression shifts");""")
 nb.md("""At most small differences: the PNEC cells are higher and the AT1 cells lower in IPF (adjusted p about 0.03-0.04; the
 myeloid cells are at the threshold), and no population shifts in expression.""")
 
@@ -270,8 +257,7 @@ nb.code("""pl.fit_diagnostics(comp, meta, variable="cohort");""")
 nb.md("""No block of rows marks a center, and no lung moves a loading by a standard error.""")
 nb.md("""The sample distances that remain after the condition and sex are accounted for, colored by covariates not in the model:""")
 nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition", "sex"])
-for col in ["cohort", "smoking", "age"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition", "sex"])""")
+pl.sample_map([D_res] * 3, meta, color_by=["cohort", "smoking", "age"], shape_by="condition", title="residual after the model", adjusted=["condition", "sex"]);""")
 nb.md("""The center still structures the residuals: as a grouping term it is not fitted, but the permutations stay within centers.
 
 The shifts and the composition refitted without sex, without the grouping term and with the median UMI count:""")

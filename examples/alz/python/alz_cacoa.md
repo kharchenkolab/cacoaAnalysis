@@ -15,10 +15,11 @@ What this notebook shows beyond the quick start:
 
 
 ```python
+%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
 import anndata
 import pandas as pd
 from cacoa import tl, pl
-N_CORES, N_PERM = 4, 999
+N_CORES, N_PERM = 6, 999
 ```
 
 ## Initialization
@@ -210,7 +211,7 @@ pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition
 
 
     
-![png](alz_cacoa_files/output_4_0.png)
+<img src="alz_cacoa_files/output_4_0.png" width="979" />
     
 
 
@@ -230,7 +231,7 @@ pl.design_associations(meta, covariates=["condition"] + design_covs, test="condi
 
 
     
-![png](alz_cacoa_files/output_7_0.png)
+<img src="alz_cacoa_files/output_7_0.png" width="595" />
     
 
 
@@ -241,7 +242,7 @@ pl.design_balance(meta, "condition", covariates=design_covs);
 
 
     
-![png](alz_cacoa_files/output_8_0.png)
+<img src="alz_cacoa_files/output_8_0.png" width="976" />
     
 
 
@@ -262,7 +263,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](alz_cacoa_files/output_10_0.png)
+<img src="alz_cacoa_files/output_10_0.png" width="751" />
     
 
 
@@ -273,7 +274,7 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](alz_cacoa_files/output_11_0.png)
+<img src="alz_cacoa_files/output_11_0.png" width="756" />
     
 
 
@@ -292,7 +293,7 @@ pl.variance_partition(parts);
 
 
     
-![png](alz_cacoa_files/output_13_0.png)
+<img src="alz_cacoa_files/output_13_0.png" width="815" />
     
 
 
@@ -301,35 +302,14 @@ The sample maps place the samples by their expression distances over all cell ty
 
 ```python
 D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="condition", shape_by="batch", title="all cell types");
-```
-
-
-    
-![png](alz_cacoa_files/output_15_0.png)
-    
-
-
-
-```python
-pl.sample_map(D, meta, color_by="median.pct.mt", shape_by="sex", title="all cell types");
-```
-
-
-    
-![png](alz_cacoa_files/output_16_0.png)
-    
-
-
-
-```python
 Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="condition", shape_by="batch", title="composition");
+pl.sample_map([D, D, Dc], meta, color_by=["condition", "median.pct.mt", "condition"], shape_by=["batch", "sex", "batch"],
+              title=["all cell types", "all cell types", "composition"]);
 ```
 
 
     
-![png](alz_cacoa_files/output_17_0.png)
+<img src="alz_cacoa_files/output_15_0.png" width="982" />
     
 
 
@@ -346,7 +326,7 @@ pl.metadata_separation(sep);
 
 
     
-![png](alz_cacoa_files/output_19_0.png)
+<img src="alz_cacoa_files/output_17_0.png" width="471" />
     
 
 
@@ -387,7 +367,7 @@ pl.composition(comp);
 
 
     
-![png](alz_cacoa_files/output_23_0.png)
+<img src="alz_cacoa_files/output_21_0.png" width="867" />
     
 
 
@@ -401,7 +381,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](alz_cacoa_files/output_25_0.png)
+<img src="alz_cacoa_files/output_23_0.png" width="630" />
     
 
 
@@ -412,7 +392,7 @@ pl.predicted_composition(comp);
 
 
     
-![png](alz_cacoa_files/output_26_0.png)
+<img src="alz_cacoa_files/output_24_0.png" width="830" />
     
 
 
@@ -425,7 +405,7 @@ pl.composition_samples(comp, n_top=6, shape_by="sex", sample_meta=meta);
 
 
     
-![png](alz_cacoa_files/output_28_0.png)
+<img src="alz_cacoa_files/output_26_0.png" width="989" />
     
 
 
@@ -441,7 +421,7 @@ pl.density_map(adata, dm);
 
 
     
-![png](alz_cacoa_files/output_30_0.png)
+<img src="alz_cacoa_files/output_28_0.png" width="979" />
     
 
 
@@ -461,7 +441,7 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](alz_cacoa_files/output_32_0.png)
+<img src="alz_cacoa_files/output_30_0.png" width="849" />
     
 
 
@@ -474,7 +454,7 @@ pl.shift_genes(gs);
 
 
     
-![png](alz_cacoa_files/output_34_0.png)
+<img src="alz_cacoa_files/output_32_0.png" width="524" />
     
 
 
@@ -487,7 +467,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](alz_cacoa_files/output_36_0.png)
+<img src="alz_cacoa_files/output_34_0.png" width="803" />
     
 
 
@@ -498,7 +478,7 @@ pl.shift_detail(sh, "oligo", meta);
 
 
     
-![png](alz_cacoa_files/output_37_0.png)
+<img src="alz_cacoa_files/output_35_0.png" width="980" />
     
 
 
@@ -518,7 +498,7 @@ pl.shift_map(adata, sm);
 
 
     
-![png](alz_cacoa_files/output_40_0.png)
+<img src="alz_cacoa_files/output_38_0.png" width="979" />
     
 
 
@@ -526,19 +506,12 @@ Per cell type, the group test of each map:
 
 
 ```python
-pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
+pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);
 ```
 
 
     
-![png](alz_cacoa_files/output_42_0.png)
-    
-
-
-
-    
-![png](alz_cacoa_files/output_42_1.png)
+<img src="alz_cacoa_files/output_40_0.png" width="978" />
     
 
 
@@ -558,7 +531,7 @@ pl.program_scores(adata, programs);
 
 
     
-![png](alz_cacoa_files/output_44_0.png)
+<img src="alz_cacoa_files/output_42_0.png" width="979" />
     
 
 
@@ -790,6 +763,8 @@ split.summary
 </table>
 </div>
 
+
+
 With three against three samples in the test half, the group-level p-value cannot go much below 0.1 (0.096 here), and cell by cell
 the programs are hardly called (in at most 10 % of the nuclei). Another split of these twelve samples calls most programs in
 nearly all nuclei: with so few samples per half, the test says little either way.
@@ -982,7 +957,7 @@ pl.de_counts(de);
 
 
     
-![png](alz_cacoa_files/output_52_0.png)
+<img src="alz_cacoa_files/output_51_0.png" width="537" />
     
 
 
@@ -993,7 +968,7 @@ pl.volcano(de, "astro");
 
 
     
-![png](alz_cacoa_files/output_53_0.png)
+<img src="alz_cacoa_files/output_52_0.png" width="597" />
     
 
 
@@ -1010,7 +985,7 @@ pl.enrichment(enr);
 
 
     
-![png](alz_cacoa_files/output_56_0.png)
+<img src="alz_cacoa_files/output_55_0.png" width="1073" />
     
 
 
@@ -1180,16 +1155,12 @@ Composition without (left) and with (right) control for the batch:
 
 
 ```python
-import matplotlib.pyplot as plt
-fig, axs = plt.subplots(1, 2, figsize=(13, 4.8))
-pl.composition(comp, title="~ condition", ax=axs[0], show=False)
-pl.composition(comp_b, title="~ condition + (1 | batch)", ax=axs[1], show=False)
-plt.tight_layout(); plt.show()
+pl.composition([comp, comp_b], title=["~ condition", "~ condition + (1 | batch)"]);
 ```
 
 
     
-![png](alz_cacoa_files/output_61_0.png)
+<img src="alz_cacoa_files/output_60_0.png" width="977" />
     
 
 
@@ -1203,13 +1174,13 @@ pl.expression_shifts(sh_b, gsd=gs_b, title="~ condition + (1 | batch)");
 
 
     
-![png](alz_cacoa_files/output_63_0.png)
+<img src="alz_cacoa_files/output_62_0.png" width="849" />
     
 
 
 
     
-![png](alz_cacoa_files/output_63_1.png)
+<img src="alz_cacoa_files/output_62_1.png" width="849" />
     
 
 
@@ -1217,17 +1188,19 @@ The cluster-free maps (adjusted z-scores) without (left) and with (right) contro
 
 
 ```python
-fig, axs = plt.subplots(2, 2, figsize=(11, 10))
-pl.density_map(adata, dm, panels="z_adj", titles=["density: ~ condition"], ax=axs[0, 0], show=False)
-pl.density_map(adata, dm_b, panels="z_adj", titles=["density: ~ condition + (1 | batch)"], group_key=None, ax=axs[0, 1], show=False)
-pl.shift_map(adata, sm, panels="z_adj", titles=["expression shift: ~ condition"], ax=axs[1, 0], show=False)
-pl.shift_map(adata, sm_b, panels="z_adj", titles=["expression shift: ~ condition + (1 | batch)"], group_key=None, ax=axs[1, 1], show=False)
-plt.tight_layout(); plt.show()
+pl.density_map(adata, [dm, dm_b], panels="z_adj", titles=["density: ~ condition", "density: ~ condition + (1 | batch)"])
+pl.shift_map(adata, [sm, sm_b], panels="z_adj", titles=["expression shift: ~ condition", "expression shift: ~ condition + (1 | batch)"]);
 ```
 
 
     
-![png](alz_cacoa_files/output_65_0.png)
+<img src="alz_cacoa_files/output_64_0.png" width="979" />
+    
+
+
+
+    
+<img src="alz_cacoa_files/output_64_1.png" width="979" />
     
 
 
@@ -1242,19 +1215,12 @@ mitochondrial fraction:
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
-for col in ["batch", "median.pct.mt"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])
+pl.sample_map([D_res] * 2, meta, color_by=["batch", "median.pct.mt"], shape_by="condition", title="residual after the model", adjusted=["condition"]);
 ```
 
 
     
-![png](alz_cacoa_files/output_67_0.png)
-    
-
-
-
-    
-![png](alz_cacoa_files/output_67_1.png)
+<img src="alz_cacoa_files/output_66_0.png" width="965" />
     
 
 
@@ -1274,7 +1240,7 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](alz_cacoa_files/output_70_0.png)
+<img src="alz_cacoa_files/output_69_0.png" width="607" />
     
 
 
@@ -1292,7 +1258,7 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](alz_cacoa_files/output_72_0.png)
+<img src="alz_cacoa_files/output_71_0.png" width="927" />
     
 
 
@@ -1306,7 +1272,7 @@ pl.fit_diagnostics(comp, meta);
 
 
     
-![png](alz_cacoa_files/output_74_0.png)
+<img src="alz_cacoa_files/output_73_0.png" width="977" />
     
 
 
@@ -1324,7 +1290,7 @@ pl.sensitivity(sens);
 
 
     
-![png](alz_cacoa_files/output_77_0.png)
+<img src="alz_cacoa_files/output_76_0.png" width="992" />
     
 
 
@@ -1340,7 +1306,7 @@ pl.sensitivity(csens);
 
 
     
-![png](alz_cacoa_files/output_79_0.png)
+<img src="alz_cacoa_files/output_78_0.png" width="992" />
     
 
 

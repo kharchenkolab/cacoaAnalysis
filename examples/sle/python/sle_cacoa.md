@@ -16,6 +16,7 @@ What this notebook shows beyond the quick start:
 
 
 ```python
+%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
 import anndata
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -104,7 +105,7 @@ pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition
 
 
     
-![png](sle_cacoa_files/output_5_0.png)
+<img src="sle_cacoa_files/output_5_0.png" width="979" />
     
 
 
@@ -121,7 +122,7 @@ pl.design_associations(meta, test="condition");
 
 
     
-![png](sle_cacoa_files/output_7_0.png)
+<img src="sle_cacoa_files/output_7_0.png" width="622" />
     
 
 
@@ -132,7 +133,7 @@ pl.design_balance(meta, "condition");
 
 
     
-![png](sle_cacoa_files/output_8_0.png)
+<img src="sle_cacoa_files/output_8_0.png" width="967" />
     
 
 
@@ -154,7 +155,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](sle_cacoa_files/output_10_0.png)
+<img src="sle_cacoa_files/output_10_0.png" width="869" />
     
 
 
@@ -165,7 +166,7 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](sle_cacoa_files/output_11_0.png)
+<img src="sle_cacoa_files/output_11_0.png" width="758" />
     
 
 
@@ -180,7 +181,7 @@ pl.variance_partition(parts);
 
 
     
-![png](sle_cacoa_files/output_13_0.png)
+<img src="sle_cacoa_files/output_13_0.png" width="816" />
     
 
 
@@ -199,7 +200,7 @@ pl.metadata_separation(sep);
 
 
     
-![png](sle_cacoa_files/output_16_0.png)
+<img src="sle_cacoa_files/output_16_0.png" width="566" />
     
 
 
@@ -209,24 +210,13 @@ shape the condition:
 
 ```python
 D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="cohort", shape_by="condition", title="all cell types");
-```
-
-
-    
-![png](sle_cacoa_files/output_18_0.png)
-    
-
-
-
-```python
 Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="cohort", shape_by="condition", title="composition");
+pl.sample_map([D, Dc], meta, color_by="cohort", shape_by="condition", title=["all cell types", "composition"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_19_0.png)
+<img src="sle_cacoa_files/output_18_0.png" width="980" />
     
 
 
@@ -276,14 +266,12 @@ The composition test under both models:
 ```python
 comp = tl.composition(adata, model, n_randomizations=N_PERM)
 comp_plain = tl.composition(adata, plain, n_randomizations=N_PERM)
-fig, axs = plt.subplots(1, 2, figsize=(15, 6))
-pl.composition(comp_plain, title="unadjusted: ~ condition", ax=axs[0], show=False)
-pl.composition(comp, title=f"adjusted: {FORMULA}", ax=axs[1]);
+pl.composition([comp_plain, comp], title=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_25_0.png)
+<img src="sle_cacoa_files/output_24_0.png" width="976" />
     
 
 
@@ -300,7 +288,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](sle_cacoa_files/output_27_0.png)
+<img src="sle_cacoa_files/output_26_0.png" width="782" />
     
 
 
@@ -311,7 +299,7 @@ pl.predicted_composition(comp);
 
 
     
-![png](sle_cacoa_files/output_28_0.png)
+<img src="sle_cacoa_files/output_27_0.png" width="830" />
     
 
 
@@ -322,7 +310,7 @@ pl.composition_samples(comp, n_top=8, shape_by="sex", sample_meta=meta);
 
 
     
-![png](sle_cacoa_files/output_29_0.png)
+<img src="sle_cacoa_files/output_28_0.png" width="993" />
     
 
 
@@ -336,14 +324,12 @@ The density map under both models (adjusted z-scores; outlined: regions called):
 ```python
 dm = tl.density_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
 dm_plain = tl.density_map(adata, plain, n_permutations=N_PERM, n_cores=N_CORES)
-fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
-pl.density_map(adata, dm_plain, panels=("z_adj",), ax=[axs[0]], titles=["unadjusted: ~ condition"], show=False)
-pl.density_map(adata, dm, panels=("z_adj",), group_key=None, ax=[axs[1]], titles=[f"adjusted: {FORMULA}"]);
+pl.density_map(adata, [dm_plain, dm], panels="z_adj", titles=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_32_0.png)
+<img src="sle_cacoa_files/output_31_0.png" width="979" />
     
 
 
@@ -365,14 +351,12 @@ gs = tl.expression_shifts(adata, model, n_permutations=N_PERM)
 sh = tl.expression_shifts(adata, model, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
 gs_plain = tl.expression_shifts(adata, plain, n_permutations=N_PERM)
 sh_plain = tl.expression_shifts(adata, plain, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-fig, axs = plt.subplots(1, 2, figsize=(15, 6))
-pl.expression_shifts(sh_plain, gsd=gs_plain, show_genes=False, title="unadjusted: ~ condition", ax=axs[0], show=False)
-pl.expression_shifts(sh, gsd=gs, show_genes=False, title=f"adjusted: {FORMULA}", ax=axs[1]);
+pl.expression_shifts([sh_plain, sh], gsd=[gs_plain, gs], title=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_35_0.png)
+<img src="sle_cacoa_files/output_34_0.png" width="975" />
     
 
 
@@ -389,7 +373,7 @@ pl.shift_genes(gs);
 
 
     
-![png](sle_cacoa_files/output_38_0.png)
+<img src="sle_cacoa_files/output_37_0.png" width="533" />
     
 
 
@@ -402,7 +386,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](sle_cacoa_files/output_40_0.png)
+<img src="sle_cacoa_files/output_39_0.png" width="790" />
     
 
 
@@ -415,7 +399,7 @@ pl.shift_detail(sh, "cM", meta);
 
 
     
-![png](sle_cacoa_files/output_42_0.png)
+<img src="sle_cacoa_files/output_41_0.png" width="980" />
     
 
 
@@ -427,14 +411,12 @@ The expression-shift map under both models (adjusted z-scores):
 ```python
 sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
 sm_plain = tl.shift_map(adata, plain, n_permutations=N_PERM, n_cores=N_CORES)
-fig, axs = plt.subplots(1, 2, figsize=(13, 5.5))
-pl.shift_map(adata, sm_plain, panels=("z_adj",), ax=[axs[0]], titles=["unadjusted: ~ condition"], show=False)
-pl.shift_map(adata, sm, panels=("z_adj",), group_key=None, ax=[axs[1]], titles=[f"adjusted: {FORMULA}"]);
+pl.shift_map(adata, [sm_plain, sm], panels="z_adj", titles=["unadjusted: ~ condition", f"adjusted: {FORMULA}"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_44_0.png)
+<img src="sle_cacoa_files/output_43_0.png" width="979" />
     
 
 
@@ -445,19 +427,12 @@ Per cell type, a group-level test of each map (adjusted model): the density map,
 
 
 ```python
-pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
+pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_47_0.png)
-    
-
-
-
-    
-![png](sle_cacoa_files/output_47_1.png)
+<img src="sle_cacoa_files/output_46_0.png" width="979" />
     
 
 
@@ -484,7 +459,7 @@ pl.sensitivity(sens);
 
 
     
-![png](sle_cacoa_files/output_51_0.png)
+<img src="sle_cacoa_files/output_50_0.png" width="991" />
     
 
 
@@ -499,7 +474,7 @@ pl.sensitivity(csens);
 
 
     
-![png](sle_cacoa_files/output_53_0.png)
+<img src="sle_cacoa_files/output_52_0.png" width="991" />
     
 
 
@@ -520,7 +495,7 @@ pl.de_counts(de);
 
 
     
-![png](sle_cacoa_files/output_56_0.png)
+<img src="sle_cacoa_files/output_55_0.png" width="536" />
     
 
 
@@ -531,7 +506,7 @@ pl.volcano(de, "cM");
 
 
     
-![png](sle_cacoa_files/output_57_0.png)
+<img src="sle_cacoa_files/output_56_0.png" width="603" />
     
 
 
@@ -550,7 +525,7 @@ pl.enrichment(enr);
 
 
     
-![png](sle_cacoa_files/output_60_0.png)
+<img src="sle_cacoa_files/output_59_0.png" width="1123" />
     
 
 
@@ -816,7 +791,7 @@ pl.sample_map(Dp, meta_p, color_by="cohort", shape_by="disease_state", title="pa
 
 
     
-![png](sle_cacoa_files/output_68_0.png)
+<img src="sle_cacoa_files/output_67_0.png" width="518" />
     
 
 
@@ -837,13 +812,13 @@ pl.composition(comp_f, center="none"); pl.expression_shifts(sh_f, gsd=gs_f);
 
 
     
-![png](sle_cacoa_files/output_71_0.png)
+<img src="sle_cacoa_files/output_70_0.png" width="866" />
     
 
 
 
     
-![png](sle_cacoa_files/output_71_1.png)
+<img src="sle_cacoa_files/output_70_1.png" width="837" />
     
 
 
@@ -867,13 +842,13 @@ pl.composition(comp_h, center="none"); pl.expression_shifts(sh_h, gsd=gs_h);
 
 
     
-![png](sle_cacoa_files/output_74_0.png)
+<img src="sle_cacoa_files/output_73_0.png" width="867" />
     
 
 
 
     
-![png](sle_cacoa_files/output_74_1.png)
+<img src="sle_cacoa_files/output_73_1.png" width="825" />
     
 
 
@@ -893,7 +868,7 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](sle_cacoa_files/output_77_0.png)
+<img src="sle_cacoa_files/output_76_0.png" width="693" />
     
 
 
@@ -910,7 +885,7 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](sle_cacoa_files/output_79_0.png)
+<img src="sle_cacoa_files/output_78_0.png" width="979" />
     
 
 
@@ -928,7 +903,7 @@ pl.fit_diagnostics(comp, meta);
 
 
     
-![png](sle_cacoa_files/output_82_0.png)
+<img src="sle_cacoa_files/output_81_0.png" width="979" />
     
 
 
@@ -940,25 +915,12 @@ in the model:
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition", "age", "ethnicity"])
-for col in ["cohort", "sex", "disease_state"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition", "age", "ethnicity"])
+pl.sample_map([D_res] * 3, meta, color_by=["cohort", "sex", "disease_state"], shape_by="condition", title="residual after the model", adjusted=["condition", "age", "ethnicity"]);
 ```
 
 
     
-![png](sle_cacoa_files/output_85_0.png)
-    
-
-
-
-    
-![png](sle_cacoa_files/output_85_1.png)
-    
-
-
-
-    
-![png](sle_cacoa_files/output_85_2.png)
+<img src="sle_cacoa_files/output_84_0.png" width="980" />
     
 
 

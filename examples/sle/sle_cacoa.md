@@ -79,7 +79,7 @@ cao$sample.groups.palette <- c(Healthy = "#4575b4", SLE = "#d73027")
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.1, alpha = 0.1)
 ```
 
-![](sle_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/embedding-1.png" width="990" />
 
 ## The model
 
@@ -93,13 +93,13 @@ design <- cao$checkDesign(test = "condition")
 cao$plotDesign("associations")
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-design-assoc-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-design-assoc-1.png" width="660" />
 
 ``` r
 cao$plotDesign("balance")
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-design-balance-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-design-balance-1.png" width="990" />
 
 `disease_state` is defined only for the patients and determines the
 condition: it is the variable of a second contrast, not a covariate of
@@ -117,13 +117,13 @@ cao$screenCovariates(covariates = c("condition", "cohort", "ethnicity", "sex", "
 cao$plotCovariateScreen()
 ```
 
-![](sle_cacoa_files/figure-gfm/screen-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/screen-1.png" width="990" />
 
 ``` r
 cao$plotCovariateSummary()
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-screen-summary-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-screen-summary-1.png" width="770" />
 
 The variance partition splits each cell type’s between-donor variation
 into the parts only the condition, the cohort, the ancestry or the age
@@ -133,7 +133,7 @@ explains, and the shared part:
 cao$plotVariancePartition(c("condition", "cohort", "ethnicity", "age"))
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-varpart-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-varpart-1.png" width="990" />
 
 The processing cohort is associated with the expression of every cell
 type and explains far more of the between-donor variation than the
@@ -150,7 +150,7 @@ cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-![](sle_cacoa_files/figure-gfm/metadata-separation-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/metadata-separation-1.png" width="660" />
 
 The sample maps place the donors by the distances of their profiles
 (classical monocytes, all cell types, composition); color is the cohort,
@@ -162,7 +162,7 @@ cowplot::plot_grid(cao$plotSampleDistances(cell.type = "cM", color.by = "cohort"
                    cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-sample-maps-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
 
 The donors group by cohort first (`C1` and `C4` apart from `C2`; 17-18 %
 of the distances) and by condition within a cohort (6-8 %). The
@@ -210,11 +210,11 @@ The composition test under both models:
 ``` r
 cao$estimateComposition()
 cao$estimateComposition(formula = ~ condition, test = "condition", name = "coda.plain")
-cowplot::plot_grid(cao$plotComposition(name = "coda.plain", title = "unadjusted: ~ condition"),
-                   cao$plotComposition(title = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
+cao$plotComposition(name = c("coda.plain", "coda"),
+                    title = c("unadjusted: ~ condition", "adjusted: ~ condition + age + ethnicity + (1 | cohort)"))
 ```
 
-![](sle_cacoa_files/figure-gfm/composition-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/composition-1.png" width="990" />
 
 Both models find the expansion of the classical monocytes and
 proliferating cells and the loss of CD4 T, B and NK cells. They differ
@@ -229,19 +229,19 @@ proportions, and the donors’ own proportions (shape: sex):
 cao$plotContrastTree()
 ```
 
-![](sle_cacoa_files/figure-gfm/contrast-tree-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/contrast-tree-1.png" width="990" />
 
 ``` r
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-![](sle_cacoa_files/figure-gfm/predicted-proportions-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/predicted-proportions-1.png" width="990" />
 
 ``` r
 cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
-![](sle_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/composition-samples-1.png" width="990" />
 
 The changes are shifts of broad distributions, not of a few donors: the
 patients’ classical-monocyte fractions overlap those of the healthy
@@ -259,7 +259,7 @@ cowplot::plot_grid(cao$plotDensityMap(name = "cell.density.plain", panels = "z.a
                    cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2)
 ```
 
-![](sle_cacoa_files/figure-gfm/density-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/density-1.png" width="990" />
 
 The two models differ most here. Without adjustment the map finds
 significant changes across the whole embedding: the monocyte gain and
@@ -282,11 +282,11 @@ gene-level FDR of 10 %):
 ``` r
 cao$estimateExpressionShifts()
 cao$estimateExpressionShifts(formula = ~ condition, test = "condition", name = "shifts.plain")
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.plain", title = "unadjusted: ~ condition"),
-                   cao$plotExpressionShifts(title = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), ncol = 2)
+cao$plotExpressionShifts(name = c("shifts.plain", "expression.shifts"),
+                         title = c("unadjusted: ~ condition", "adjusted: ~ condition + age + ethnicity + (1 | cohort)"))
 ```
 
-![](sle_cacoa_files/figure-gfm/shifts-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/shifts-1.png" width="990" />
 
 All seven major populations shift under both models, the classical
 monocytes and CD4 T cells most (normalized shift 0.17 with adjustment),
@@ -304,7 +304,7 @@ model; dots: changed at a gene-level FDR of 10 %):
 cao$plotExpressionShiftGenes()
 ```
 
-![](sle_cacoa_files/figure-gfm/shift-genes-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/shift-genes-1.png" width="605" />
 
 The dispersion effect asks whether the patients differ more from each
 other than the healthy donors do:
@@ -313,7 +313,7 @@ other than the healthy donors do:
 cao$plotExpressionShifts(effect = "var")
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-var-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-var-1.png" width="825" />
 
 They do, in all seven populations, most in the CD4 T cells (log2 ratio
 of the spreads 0.40), least in the conventional dendritic cells (0.11).
@@ -326,7 +326,7 @@ conditions (middle), and each donor’s dispersion (right):
 cao$plotShiftDetail("cM")
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-shift-detail-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-shift-detail-1.png" width="990" />
 
 Pairs of patients are about as different as a patient and a healthy
 donor, and both more than pairs of healthy donors: the shift and the
@@ -343,7 +343,7 @@ cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.plain", panels = "z.adj", 
                    cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2)
 ```
 
-![](sle_cacoa_files/figure-gfm/shift-map-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/shift-map-1.png" width="990" />
 
 The shift map finds significant changes in nearly every cell under both
 models: the expression change of SLE reaches every population, with or
@@ -358,7 +358,7 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-![](sle_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/map-summary-1.png" width="990" />
 
 The shift summaries are significant for all eleven populations. The
 density summaries largely repeat the composition and differ from it in
@@ -392,7 +392,7 @@ print(cao$checkSensitivity(n.permutations = 199))
 cao$plotSensitivity()
 ```
 
-![](sle_cacoa_files/figure-gfm/sensitivity-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/sensitivity-1.png" width="990" />
 
 The seven major populations are significant in all eight models, with
 magnitudes in a narrow range: both conditions are present in three of
@@ -424,7 +424,7 @@ print(cao$checkSensitivity(analysis = "composition", n.permutations = 199))
 cao$plotSensitivity(analysis = "composition")
 ```
 
-![](sle_cacoa_files/figure-gfm/sensitivity-composition-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/sensitivity-composition-1.png" width="990" />
 
 Five cell types (proliferating cells, classical and non-classical
 monocytes, CD4 T and B cells) are significant in all eight models. The
@@ -445,7 +445,7 @@ cao$estimateDEPerCellType(test = "limma-voom")
 cao$plotDECounts()
 ```
 
-![](sle_cacoa_files/figure-gfm/de-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/de-1.png" width="880" />
 
 The classical monocytes have the most DE genes (about 1,100), the
 conventional dendritic cells the fewest (about 70). The counts follow
@@ -456,7 +456,7 @@ is why the shift plot shows them only as a margin.
 cao$plotVolcano(cell.types = "cM")
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-volcano-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-volcano-1.png" width="660" />
 
 Most of the top genes of the classical monocytes are
 interferon-stimulated (EPSTI1, IFITM3, IRF7, LY6E, ISG15, IFI6, IFI44,
@@ -475,20 +475,20 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.meth
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-gsea-up-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-gsea-up-1.png" width="990" />
 
 ``` r
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-gsea-down-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-gsea-down-1.png" width="990" />
 
 ``` r
 cao$plotEnrichment(cell.type = "cM", name = "GSEA", genes = "up", n = 15)
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-gsea-cm-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-gsea-cm-1.png" width="880" />
 
 In every population the leading increased terms are the antiviral and
 interferon responses, strongest in the monocytes. The leading decreased
@@ -542,7 +542,7 @@ cowplot::plot_grid(cao$plotSampleDistances(color.by = "cohort", shape.by = "dise
                    cao$plotSampleDistances(cell.type = "cM", color.by = "cohort", shape.by = "disease_state"), ncol = 2)
 ```
 
-![](sle_cacoa_files/figure-gfm/flare-sample-maps-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/flare-sample-maps-1.png" width="990" />
 
 The flare samples (triangles, all in `C3`) lie in one region of each
 map, next to the managed patients of `C4`; the cohort explains 16 % of
@@ -561,7 +561,7 @@ cowplot::plot_grid(cao$plotComposition(name = "coda.flare", center = "none"),
                    cao$plotExpressionShifts(name = "shifts.flare"), ncol = 2, rel_widths = c(1, 1.2))
 ```
 
-![](sle_cacoa_files/figure-gfm/flare-unblocked-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/flare-unblocked-1.png" width="990" />
 
 Flare and managed disease then differ in the expression of every major
 population (adjusted p 0.001), with larger shifts (0.13-0.24) than SLE
@@ -583,7 +583,7 @@ cowplot::plot_grid(cao$plotComposition(name = "coda.c3.healthy", center = "none"
                    cao$plotExpressionShifts(name = "shifts.c3.healthy"), ncol = 2, rel_widths = c(1, 1.2))
 ```
 
-![](sle_cacoa_files/figure-gfm/cohort-healthy-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/cohort-healthy-1.png" width="990" />
 
 The 7 healthy donors of `C3` differ from the 92 others in the expression
 of all seven populations (adjusted p 0.0014-0.004), in the T and B cells
@@ -609,7 +609,7 @@ model):
 cao$plotSampleInfluence()
 ```
 
-![](sle_cacoa_files/figure-gfm/plot-influence-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/plot-influence-1.png" width="880" />
 
 With 261 donors no single donor moves a shift by much.
 
@@ -627,7 +627,7 @@ cowplot::plot_grid(cao$plotFitDiagnostics("expression.shifts", what = "residual"
                    cao$plotFitDiagnostics("expression.shifts", what = "residual", color.by = "cohort"), ncol = 2)
 ```
 
-![](sle_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png" width="990" />
 
 The patients sit above zero and the healthy donors below in most cell
 types, most clearly in the CD4 and CD8 T cells and the classical
@@ -644,7 +644,7 @@ proportion the model does not anticipate:
 cao$plotFitDiagnostics("composition", color.by = "disease_state")
 ```
 
-![](sle_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png" width="990" />
 
 The residuals beyond three belong mostly to managed patients, with the
 flare patients over-represented for their number. No donor changes a
@@ -659,7 +659,7 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "coho
                    cao$plotSampleDistances(values = "residual", color.by = "disease_state", shape.by = "condition"), ncol = 3)
 ```
 
-![](sle_cacoa_files/figure-gfm/residual-maps-1.png)<!-- -->
+<img src="sle_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />
 
 The cohort still structures the residual distances (11 %): as a grouping
 term its differences are not fitted, but the condition is permuted only

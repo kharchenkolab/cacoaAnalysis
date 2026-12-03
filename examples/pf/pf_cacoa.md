@@ -118,7 +118,7 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 cao$plotEmbedding(color.by = c("cell.groups", "Diagnosis"), size = 0.1, alpha = 0.1)
 ```
 
-![](pf_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/embedding-1.png" width="990" />
 
 IPF cells dominate the ciliated and secretory epithelium (`SCGB3A2+`,
 `MUC5B+`, `Basal`, `KRT5-/KRT17+`), control cells the AT2 cells and part
@@ -169,13 +169,13 @@ print(cao$checkDesign(test = "Diagnosis"))
 cao$plotDesign("associations")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-design-assoc-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-design-assoc-1.png" width="770" />
 
 ``` r
 cao$plotDesign("balance")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-design-balance-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-design-balance-1.png" width="990" />
 
 Age is the problem: the controls are 17-54 years old, the IPF patients
 54-74 (association 0.89). `Sample_Source` is flagged for the same
@@ -197,13 +197,13 @@ cao$screenCovariates(covariates = c("Diagnosis", "Processing_site", "Age", "Gend
 cao$plotCovariateScreen()
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-screen-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-screen-1.png" width="990" />
 
 ``` r
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-screen-summary-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-screen-summary-1.png" width="880" />
 
 The processing site is the strongest covariate, followed by the
 mitochondrial fraction (tied to the site), the diagnosis and age.
@@ -218,7 +218,7 @@ shared part:
 cao$plotVariancePartition(c("Diagnosis", "Processing_site", "Age"))
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-varpart-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-varpart-1.png" width="990" />
 
 The sample maps (MDS of the sample distances) for one cell type, all
 cell types together, and the composition:
@@ -231,7 +231,7 @@ cowplot::plot_grid(
   ncol = 3)
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-sample-maps-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
 
 Colored by age, the samples order along the same axis as the diagnosis:
 
@@ -239,7 +239,7 @@ Colored by age, the samples order along the same axis as the diagnosis:
 cao$plotSampleDistances(color.by = "Age", shape.by = "Diagnosis")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-sample-map-age-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-sample-map-age-1.png" width="605" />
 
 Metadata separation tests every column of the sample table at once, on
 the distances combined over all cell types:
@@ -249,7 +249,7 @@ cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-![](pf_cacoa_files/figure-gfm/metadata-separation-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/metadata-separation-1.png" width="770" />
 
 ### Setting the model
 
@@ -327,11 +327,10 @@ cao$estimateComposition(formula = ~ Diagnosis + Processing_site, name = "coda.si
 ```
 
 ``` r
-cowplot::plot_grid(cao$plotComposition(title = "~ Diagnosis"),
-                   cao$plotComposition(name = "coda.site", title = "~ Diagnosis + Processing_site"), ncol = 2)
+cao$plotComposition(name = c("coda", "coda.site"), title = c("~ Diagnosis", "~ Diagnosis + Processing_site"))
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-composition-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-composition-1.png" width="990" />
 
 Five epithelial populations change (filled points): the basal,
 `SCGB3A2+` and aberrant basaloid `KRT5-/KRT17+` cells expand in IPF, the
@@ -347,7 +346,7 @@ the type):
 cao$plotCompositionSamples(n.top = 8, shape.by = "Gender")
 ```
 
-![](pf_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/composition-samples-1.png" width="990" />
 
 AT1 cells are rare in every IPF lung; the basal and `KRT5-/KRT17+` cells
 are absent from most controls.
@@ -360,13 +359,13 @@ predicted proportions do not depend on a reference:
 cao$plotContrastTree()
 ```
 
-![](pf_cacoa_files/figure-gfm/contrast-tree-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/contrast-tree-1.png" width="990" />
 
 ``` r
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-![](pf_cacoa_files/figure-gfm/predicted-proportions-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/predicted-proportions-1.png" width="990" />
 
 ### Cluster-free
 
@@ -381,7 +380,7 @@ cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-![](pf_cacoa_files/figure-gfm/density-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/density-1.png" width="990" />
 
 On the preprint’s alignment graph no region passes, although the
 composition test detects the basal, `SCGB3A2+`, `KRT5-/KRT17+` and AT1
@@ -413,7 +412,7 @@ cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "Cono
                                         titles = c(z.adj = "Harmony graph, ~ Diagnosis + Processing_site")), ncol = 3)
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-density-harmony-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-density-harmony-1.png" width="990" />
 
 On the Harmony graph the map detects a significant region of the basal,
 `KRT5-/KRT17+` and `SCGB3A2+` cells, in agreement with the composition,
@@ -439,11 +438,11 @@ cao$estimateExpressionShifts(formula = ~ Diagnosis + Processing_site, name = "sh
 ```
 
 ``` r
-cowplot::plot_grid(cao$plotExpressionShifts(title = "~ Diagnosis"),
-                   cao$plotExpressionShifts(name = "shifts.site", title = "~ Diagnosis + Processing_site"), ncol = 2)
+cao$plotExpressionShifts(name = c("expression.shifts", "shifts.site"),
+                         title = c("~ Diagnosis", "~ Diagnosis + Processing_site"))
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-shifts-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-shifts-1.png" width="990" />
 
 19 of the 30 tested cell types shift. The largest shifts are in the
 epithelium (proliferating epithelial cells, transitional AT2,
@@ -460,7 +459,7 @@ of 10 %; size \|z\|, color log2 fold change):
 cao$plotExpressionShiftGenes()
 ```
 
-![](pf_cacoa_files/figure-gfm/shift-genes-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/shift-genes-1.png" width="605" />
 
 The dispersion change (`effect = "var"`) asks whether one condition is
 more heterogeneous:
@@ -469,7 +468,7 @@ more heterogeneous:
 cao$plotExpressionShifts(effect = "var")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-var-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-var-1.png" width="825" />
 
 One cell type in detail: the samples on the first two MDS axes of its
 distances, and each sample’s distance to its group’s center.
@@ -478,7 +477,7 @@ distances, and each sample’s distance to its group’s center.
 cao$plotShiftDetail("Transitional AT2")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-shift-detail-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-shift-detail-1.png" width="990" />
 
 ### Cluster-free
 
@@ -496,7 +495,7 @@ cao$estimateShiftMap(formula = ~ Diagnosis + Processing_site, name = "shift.map.
 cao$plotShiftMap()
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-shift-map-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-shift-map-1.png" width="990" />
 
 ``` r
 cowplot::plot_grid(cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "~ Diagnosis")),
@@ -504,7 +503,7 @@ cowplot::plot_grid(cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "~ Diag
                    ncol = 2)
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-shift-map-site-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-shift-map-site-1.png" width="990" />
 
 The map agrees with the cluster-based result and extends it: the
 strongest regions are AT1, the `KRT5-/KRT17+` cells (untestable per cell
@@ -521,7 +520,7 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-![](pf_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/map-summary-1.png" width="990" />
 
 On the Conos graph the density map finds no significant cell type; the
 shift map finds 26 of the 31.
@@ -546,7 +545,7 @@ cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 cao$plotGeneProgramScores()
 ```
 
-![](pf_cacoa_files/figure-gfm/gene-program-scores-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/gene-program-scores-1.png" width="990" />
 
 Per program, its genes most correlated with the program’s score:
 
@@ -586,7 +585,7 @@ The genes of program 1:
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
-![](pf_cacoa_files/figure-gfm/gene-program-genes-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/gene-program-genes-1.png" width="990" />
 
 To test the programs, the split-sample test finds them on a random half
 of the samples and tests each on the other half:
@@ -639,13 +638,13 @@ head(cao$test.results$de[["Transitional AT2"]]$res[, c("Gene", "log2FoldChange",
 cao$plotDECounts()
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-de-counts-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-de-counts-1.png" width="990" />
 
 ``` r
 cao$plotVolcano(cell.types = "Transitional AT2")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-volcano-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-volcano-1.png" width="660" />
 
 Gene-set enrichment: GSEA over the GO biological processes on the genes
 ranked by their signed DE z-score. The collapsed plots group the terms
@@ -661,14 +660,14 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.meth
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-gsea-up-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-gsea-up-1.png" width="990" />
 
 ``` r
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-gsea-down-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-gsea-down-1.png" width="990" />
 
 Up in IPF: adhesion, junction, actin and migration terms in the
 transitional AT2, AT2 and ciliated cells, and leukocyte activation in
@@ -682,7 +681,7 @@ in the paper:
 cao$plotEnrichment(cell.type = "Transitional AT2", name = "GSEA", genes = "up", n = 15)
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-gsea-tat2-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-gsea-tat2-1.png" width="990" />
 
 ## Robustness
 
@@ -699,7 +698,7 @@ covariate missing from the model).
 cao$plotFitDiagnostics("expression.shifts", color.by = "Processing_site")
 ```
 
-![](pf_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png" width="990" />
 
 For the shifts, the TGen samples lie somewhat further from the fit than
 the Vanderbilt samples (warmer left rows): the site adds spread within
@@ -712,7 +711,7 @@ alone.
 cao$plotFitDiagnostics("composition", color.by = "Processing_site")
 ```
 
-![](pf_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png" width="990" />
 
 For the composition, the residuals are scattered without a site pattern;
 two single tiles (the `KRT5-/KRT17+` and `PLIN2+` fibroblast counts of
@@ -728,7 +727,7 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Proc
                    cao$plotSampleDistances(values = "residual", color.by = "Age", shape.by = "Diagnosis"), ncol = 3)
 ```
 
-![](pf_cacoa_files/figure-gfm/residual-maps-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />
 
 The site still structures the residual distances (adjusted R² 0.10):
 balanced between the arms, it widens the spread without biasing the
@@ -749,7 +748,7 @@ cao$checkSensitivity(covariate.sets = list(current = ~ Diagnosis, "plus Processi
 cao$plotSensitivity()
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-sensitivity-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-sensitivity-1.png" width="990" />
 
 Adjusting for the site keeps the picture; adjusting for age leaves
 almost nothing significant and makes the estimates erratic. This is not
@@ -767,7 +766,7 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
 cao$plotSensitivity(analysis = "composition")
 ```
 
-![](pf_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png)<!-- -->
+<img src="pf_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png" width="990" />
 
 The AT1, basal and `SCGB3A2+` loadings stay significant with the site
 and the mitochondrial fraction in the model, and not with age, for the

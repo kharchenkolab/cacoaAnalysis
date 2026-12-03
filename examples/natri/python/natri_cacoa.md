@@ -18,6 +18,7 @@ What this notebook shows beyond the quick start:
 
 
 ```python
+%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
 import anndata
 import numpy as np
 import pandas as pd
@@ -178,7 +179,7 @@ pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition
 
 
     
-![png](natri_cacoa_files/output_5_0.png)
+<img src="natri_cacoa_files/output_5_0.png" width="979" />
     
 
 
@@ -195,7 +196,7 @@ pl.design_associations(meta, test="condition");
 
 
     
-![png](natri_cacoa_files/output_7_0.png)
+<img src="natri_cacoa_files/output_7_0.png" width="672" />
     
 
 
@@ -206,7 +207,7 @@ pl.design_balance(meta, "condition");
 
 
     
-![png](natri_cacoa_files/output_8_0.png)
+<img src="natri_cacoa_files/output_8_0.png" width="968" />
     
 
 
@@ -227,7 +228,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](natri_cacoa_files/output_10_0.png)
+<img src="natri_cacoa_files/output_10_0.png" width="918" />
     
 
 
@@ -238,7 +239,7 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](natri_cacoa_files/output_11_0.png)
+<img src="natri_cacoa_files/output_11_0.png" width="758" />
     
 
 
@@ -254,7 +255,7 @@ pl.variance_partition(parts);
 
 
     
-![png](natri_cacoa_files/output_13_0.png)
+<img src="natri_cacoa_files/output_13_0.png" width="817" />
     
 
 
@@ -265,36 +266,14 @@ The sample maps: the lungs placed by the distances between their AT2 profiles, a
 
 ```python
 D_at2 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="AT2")
-pl.sample_map(D_at2, meta, color_by="cohort", shape_by="condition", title="AT2");
-```
-
-
-    
-![png](natri_cacoa_files/output_15_0.png)
-    
-
-
-
-```python
 D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="age", shape_by="condition", title="all cell types");
-```
-
-
-    
-![png](natri_cacoa_files/output_16_0.png)
-    
-
-
-
-```python
 Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="cohort", shape_by="condition", title="composition");
+pl.sample_map([D_at2, D, Dc], meta, color_by=["cohort", "age", "cohort"], shape_by="condition", title=["AT2", "all cell types", "composition"]);
 ```
 
 
     
-![png](natri_cacoa_files/output_17_0.png)
+<img src="natri_cacoa_files/output_15_0.png" width="979" />
     
 
 
@@ -311,7 +290,7 @@ pl.metadata_separation(sep);
 
 
     
-![png](natri_cacoa_files/output_19_0.png)
+<img src="natri_cacoa_files/output_17_0.png" width="599" />
     
 
 
@@ -353,7 +332,7 @@ pl.composition(comp);
 
 
     
-![png](natri_cacoa_files/output_24_0.png)
+<img src="natri_cacoa_files/output_22_0.png" width="864" />
     
 
 
@@ -367,7 +346,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](natri_cacoa_files/output_26_0.png)
+<img src="natri_cacoa_files/output_24_0.png" width="911" />
     
 
 
@@ -378,7 +357,7 @@ pl.predicted_composition(comp);
 
 
     
-![png](natri_cacoa_files/output_27_0.png)
+<img src="natri_cacoa_files/output_25_0.png" width="978" />
     
 
 
@@ -391,7 +370,7 @@ pl.composition_samples(comp, n_top=8, shape_by="sex", sample_meta=meta);
 
 
     
-![png](natri_cacoa_files/output_29_0.png)
+<img src="natri_cacoa_files/output_27_0.png" width="1008" />
     
 
 
@@ -409,7 +388,7 @@ pl.density_map(adata, dm);
 
 
     
-![png](natri_cacoa_files/output_32_0.png)
+<img src="natri_cacoa_files/output_30_0.png" width="979" />
     
 
 
@@ -431,7 +410,7 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](natri_cacoa_files/output_35_0.png)
+<img src="natri_cacoa_files/output_33_0.png" width="916" />
     
 
 
@@ -447,7 +426,7 @@ pl.shift_genes(gs);
 
 
     
-![png](natri_cacoa_files/output_38_0.png)
+<img src="natri_cacoa_files/output_36_0.png" width="544" />
     
 
 
@@ -460,7 +439,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](natri_cacoa_files/output_40_0.png)
+<img src="natri_cacoa_files/output_38_0.png" width="881" />
     
 
 
@@ -473,7 +452,7 @@ pl.shift_detail(sh, "AT2", meta);
 
 
     
-![png](natri_cacoa_files/output_42_0.png)
+<img src="natri_cacoa_files/output_40_0.png" width="980" />
     
 
 
@@ -489,7 +468,7 @@ pl.shift_map(adata, sm);
 
 
     
-![png](natri_cacoa_files/output_45_0.png)
+<img src="natri_cacoa_files/output_43_0.png" width="979" />
     
 
 
@@ -497,19 +476,12 @@ The disease shifts expression throughout the lung. Both maps per cell type, by a
 
 
 ```python
-pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
+pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);
 ```
 
 
     
-![png](natri_cacoa_files/output_47_0.png)
-    
-
-
-
-    
-![png](natri_cacoa_files/output_47_1.png)
+<img src="natri_cacoa_files/output_45_0.png" width="980" />
     
 
 
@@ -702,7 +674,7 @@ pl.de_counts(de);
 
 
     
-![png](natri_cacoa_files/output_50_0.png)
+<img src="natri_cacoa_files/output_48_0.png" width="976" />
     
 
 
@@ -713,7 +685,7 @@ pl.volcano(de, "AT2");
 
 
     
-![png](natri_cacoa_files/output_51_0.png)
+<img src="natri_cacoa_files/output_49_0.png" width="600" />
     
 
 
@@ -728,7 +700,7 @@ pl.enrichment(enr);
 
 
     
-![png](natri_cacoa_files/output_53_0.png)
+<img src="natri_cacoa_files/output_51_0.png" width="1261" />
     
 
 
@@ -999,15 +971,12 @@ The composition on all 97 lungs, without (left) and with (right) adjustment for 
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(15, 9))
-for ax, k, t in zip(axs, ["all.plain", "all.age"], [formulas["plain"], formulas["age"]]):
-    pl.composition(fits[k][0], title=t, ax=ax, show=False)
-plt.tight_layout(); plt.show()
+pl.composition([fits["all.plain"][0], fits["all.age"][0]], title=[formulas["plain"], formulas["age"]]);
 ```
 
 
     
-![png](natri_cacoa_files/output_63_0.png)
+<img src="natri_cacoa_files/output_61_0.png" width="973" />
     
 
 
@@ -1015,15 +984,12 @@ The expression shifts, without (left) and with (right) adjustment for age:
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(15, 8))
-for ax, k, t in zip(axs, ["all.plain", "all.age"], [formulas["plain"], formulas["age"]]):
-    pl.expression_shifts(fits[k][1], gsd=fits[k][2], show_genes=False, title=t, ax=ax, show=False)
-plt.tight_layout(); plt.show()
+pl.expression_shifts([fits["all.plain"][1], fits["all.age"][1]], gsd=[fits["all.plain"][2], fits["all.age"][2]], title=[formulas["plain"], formulas["age"]]);
 ```
 
 
     
-![png](natri_cacoa_files/output_65_0.png)
+<img src="natri_cacoa_files/output_63_0.png" width="973" />
     
 
 
@@ -1032,17 +998,20 @@ shifts (bottom).
 
 
 ```python
-fig, axs = plt.subplots(2, 2, figsize=(12, 11))
-for j, (k, t) in enumerate([("plain", "unadjusted for age"), ("age", "adjusted for age")]):
-    ad_r, dm_r, sm_r = maps[k]
-    pl.density_map(ad_r, dm_r, panels=("z_adj",), ax=[axs[0, j]], titles=[f"density, {t}"], show=False)
-    pl.shift_map(ad_r, sm_r, panels=("z_adj",), ax=[axs[1, j]], titles=[f"expression shift, {t}"], show=False)
-plt.tight_layout(); plt.show()
+ads = [maps["plain"][0], maps["age"][0]]   # the cells of each model's samples
+pl.density_map(ads, [maps["plain"][1], maps["age"][1]], panels="z_adj", titles=["density, unadjusted for age", "density, adjusted for age"])
+pl.shift_map(ads, [maps["plain"][2], maps["age"][2]], panels="z_adj", titles=["expression shift, unadjusted for age", "expression shift, adjusted for age"]);
 ```
 
 
     
-![png](natri_cacoa_files/output_67_0.png)
+<img src="natri_cacoa_files/output_65_0.png" width="979" />
+    
+
+
+
+    
+<img src="natri_cacoa_files/output_65_1.png" width="979" />
     
 
 
@@ -1103,7 +1072,7 @@ pd.DataFrame({"composition": (P < 0.05).sum(), "expression shifts": (Q < 0.05).s
       <td>20</td>
       <td>16</td>
       <td>16</td>
-      <td>16</td>
+      <td>15</td>
     </tr>
   </tbody>
 </table>
@@ -1386,15 +1355,19 @@ model_sub = tl.set_model(adata, "~ subtype + sex + (1 | cohort)", "subtype: IPF 
 comp_sub = tl.composition(adata, model_sub, n_randomizations=N_PERM)
 gs_sub = tl.expression_shifts(adata, model_sub, n_permutations=N_PERM)
 sh_sub = tl.expression_shifts(adata, model_sub, statistic="distance", n_permutations=N_PERM, min_samp_per_level=2)
-fig, axs = plt.subplots(1, 2, figsize=(16, 9))
-pl.composition(comp_sub, title="composition", ax=axs[0], show=False)
-pl.expression_shifts(sh_sub, gsd=gs_sub, show_genes=False, title="expression shifts", ax=axs[1], show=False)
-plt.tight_layout(); plt.show()
+pl.composition(comp_sub, title="composition")
+pl.expression_shifts(sh_sub, gsd=gs_sub, show_genes=False, title="expression shifts");
 ```
 
 
     
-![png](natri_cacoa_files/output_77_0.png)
+<img src="natri_cacoa_files/output_75_0.png" width="865" />
+    
+
+
+
+    
+<img src="natri_cacoa_files/output_75_1.png" width="868" />
     
 
 
@@ -1413,7 +1386,7 @@ pl.sample_influence(sh, meta);
 
 
     
-![png](natri_cacoa_files/output_80_0.png)
+<img src="natri_cacoa_files/output_78_0.png" width="977" />
     
 
 
@@ -1431,7 +1404,7 @@ pl.fit_diagnostics(sh, meta);
 
 
     
-![png](natri_cacoa_files/output_82_0.png)
+<img src="natri_cacoa_files/output_80_0.png" width="979" />
     
 
 
@@ -1447,7 +1420,7 @@ pl.fit_diagnostics(comp, meta, variable="cohort");
 
 
     
-![png](natri_cacoa_files/output_84_0.png)
+<img src="natri_cacoa_files/output_82_0.png" width="979" />
     
 
 
@@ -1458,25 +1431,12 @@ The sample distances that remain after the condition and sex are accounted for, 
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition", "sex"])
-for col in ["cohort", "smoking", "age"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition", "sex"])
+pl.sample_map([D_res] * 3, meta, color_by=["cohort", "smoking", "age"], shape_by="condition", title="residual after the model", adjusted=["condition", "sex"]);
 ```
 
 
     
-![png](natri_cacoa_files/output_87_0.png)
-    
-
-
-
-    
-![png](natri_cacoa_files/output_87_1.png)
-    
-
-
-
-    
-![png](natri_cacoa_files/output_87_2.png)
+<img src="natri_cacoa_files/output_85_0.png" width="977" />
     
 
 
@@ -1494,7 +1454,7 @@ pl.sensitivity(sens);
 
 
     
-![png](natri_cacoa_files/output_89_0.png)
+<img src="natri_cacoa_files/output_87_0.png" width="991" />
     
 
 
@@ -1506,7 +1466,7 @@ pl.sensitivity(csens);
 
 
     
-![png](natri_cacoa_files/output_90_0.png)
+<img src="natri_cacoa_files/output_88_0.png" width="991" />
     
 
 

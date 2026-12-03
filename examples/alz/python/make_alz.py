@@ -22,7 +22,8 @@ What this notebook shows beyond the quick start:
 - technical covariates that differ between the arms, and what adjusting for them does;
 - gene programs of the expression-shift map, as in the Cacoa preprint;
 - differential expression (limma-voom) and gene-set enrichment, next to the expression shifts.""")
-nb.code(f"""import anndata
+nb.code(f"""%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
+import anndata
 import pandas as pd
 from cacoa import tl, pl
 N_CORES, N_PERM = {n_cores}, {n_perm}""")
@@ -69,10 +70,9 @@ nb.code("""parts = tl.variance_partition(adata, ["condition", "median.pct.mt", "
 pl.variance_partition(parts);""")
 nb.md("""The sample maps place the samples by their expression distances over all cell types and by their composition:""")
 nb.code("""D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="condition", shape_by="batch", title="all cell types");""")
-nb.code("""pl.sample_map(D, meta, color_by="median.pct.mt", shape_by="sex", title="all cell types");""")
-nb.code("""Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="condition", shape_by="batch", title="composition");""")
+Dc = tl.sample_space(adata, "composition", sample_meta=meta)
+pl.sample_map([D, D, Dc], meta, color_by=["condition", "median.pct.mt", "condition"], shape_by=["batch", "sex", "batch"],
+              title=["all cell types", "all cell types", "composition"]);""")
 nb.md("""The two samples of a batch are neighbors, and the batch explains more of the distances than the condition: in this design,
 sample and batch effects cannot be told apart.
 
@@ -131,8 +131,7 @@ gene programs below.""")
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES, keep_genes=True)
 pl.shift_map(adata, sm);""")
 nb.md("""Per cell type, the group test of each map:""")
-nb.code("""pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);""")
+nb.code("""pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);""")
 nb.md("""#### Gene programs
 
 Gene programs group the genes whose changes follow the same pattern over the map. We take the 1,000 genes changed in the most
@@ -188,21 +187,13 @@ sh_b = tl.expression_shifts(adata, model_b, statistic="distance", n_permutations
 dm_b = tl.density_map(adata, model_b, n_permutations=N_PERM, n_cores=N_CORES)
 sm_b = tl.shift_map(adata, model_b, n_permutations=N_PERM, n_cores=N_CORES)""")
 nb.md("""Composition without (left) and with (right) control for the batch:""")
-nb.code("""import matplotlib.pyplot as plt
-fig, axs = plt.subplots(1, 2, figsize=(13, 4.8))
-pl.composition(comp, title="~ condition", ax=axs[0], show=False)
-pl.composition(comp_b, title="~ condition + (1 | batch)", ax=axs[1], show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.composition([comp, comp_b], title=["~ condition", "~ condition + (1 | batch)"]);""")
 nb.md("""Expression shifts without (top) and with (bottom) control for the batch:""")
 nb.code("""pl.expression_shifts(sh, gsd=gs, title="~ condition");
 pl.expression_shifts(sh_b, gsd=gs_b, title="~ condition + (1 | batch)");""")
 nb.md("""The cluster-free maps (adjusted z-scores) without (left) and with (right) control for the batch:""")
-nb.code("""fig, axs = plt.subplots(2, 2, figsize=(11, 10))
-pl.density_map(adata, dm, panels="z_adj", titles=["density: ~ condition"], ax=axs[0, 0], show=False)
-pl.density_map(adata, dm_b, panels="z_adj", titles=["density: ~ condition + (1 | batch)"], group_key=None, ax=axs[0, 1], show=False)
-pl.shift_map(adata, sm, panels="z_adj", titles=["expression shift: ~ condition"], ax=axs[1, 0], show=False)
-pl.shift_map(adata, sm_b, panels="z_adj", titles=["expression shift: ~ condition + (1 | batch)"], group_key=None, ax=axs[1, 1], show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.density_map(adata, [dm, dm_b], panels="z_adj", titles=["density: ~ condition", "density: ~ condition + (1 | batch)"])
+pl.shift_map(adata, [sm, sm_b], panels="z_adj", titles=["expression shift: ~ condition", "expression shift: ~ condition + (1 | batch)"]);""")
 nb.md("""With six batches, three per condition, there are only 20 permutations, and each gives the same statistic as its mirror image
 (the two labels swapped), so no p-value can fall below 0.1. The loadings and shifts are unchanged, but after correction across
 cell types none remains significant, and the maps detect no significant region: with batch-level replication, this design has too little
@@ -211,8 +202,7 @@ power to detect the changes.
 Is controlling for the batch warranted? The sample distances left after the condition is removed, colored by the batch and the
 mitochondrial fraction:""")
 nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
-for col in ["batch", "median.pct.mt"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])""")
+pl.sample_map([D_res] * 2, meta, color_by=["batch", "median.pct.mt"], shape_by="condition", title="residual after the model", adjusted=["condition"]);""")
 nb.md("""It is: the two samples of a batch lie together after the condition is removed. Patients processed in the same batch are more
 similar than patients of the same condition processed in different batches, so the 12 samples are not 12 independent
 observations. The p-values of the model without batch control are therefore optimistic, while the batch-controlled test is

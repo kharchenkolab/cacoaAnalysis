@@ -24,7 +24,8 @@ What this notebook shows beyond the quick start:
 - how to find what structures the samples when the sample map shows groups that the tested variable does not explain (here:
   the processing pools, through sequencing depth);
 - what is lost when age is cut into two groups, and what a pool costs when it is fitted as a factor.""")
-nb.code(f"""import anndata
+nb.code(f"""%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
+import anndata
 import matplotlib.pyplot as plt
 import pandas as pd
 from cacoa import tl, pl
@@ -69,18 +70,11 @@ and of the composition.""")
 nb.code("""D8 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="CD8 Naive")
 D = tl.sample_space(adata, "expression", sample_meta=meta)
 Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-fig, axs = plt.subplots(1, 3, figsize=(17, 4.6))
-pl.sample_map(D8, meta, color_by="age", shape_by="sex", title="CD8 Naive", ax=axs[0], show=False)
-pl.sample_map(D, meta, color_by="age", shape_by="sex", title="expression, all cell types", ax=axs[1], show=False)
-pl.sample_map(Dc, meta, color_by="age", shape_by="sex", title="composition", ax=axs[2], show=False)
-plt.tight_layout(); plt.show()""")
+pl.sample_map([D8, D, Dc], meta, color_by="age", shape_by="sex", title=["CD8 Naive", "expression, all cell types", "composition"]);""")
 nb.md("""On the expression map (middle) the donors fall into two groups, which neither age nor sex explains. Colored by the sequencing
 depth and by the pool:""")
-nb.code("""fig, axs = plt.subplots(1, 3, figsize=(17, 4.6))
-pl.sample_map(D, meta, color_by="median.umi", shape_by="sex", title="expression, all cell types", ax=axs[0], show=False)
-pl.sample_map(D, meta, color_by="pool.number", shape_by="sex", title="expression, all cell types", ax=axs[1], show=False)
-pl.sample_map(Dc, meta, color_by="median.umi", shape_by="sex", title="composition", ax=axs[2], show=False)
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.sample_map([D, D, Dc], meta, color_by=["median.umi", "pool.number", "median.umi"], shape_by="sex",
+              title=["expression, all cell types", "expression, all cell types", "composition"]);""")
 nb.md("""The two groups are the processing pools. Donors of the earlier pools (median pool 18) were sequenced deeper, about 3,900 UMIs
 per cell, than those of the later pools (median pool 55, about 2,500); the first axis of the expression map follows the depth
 (r = -0.76) and the pool number (0.69), not age (-0.11), and only 2 of the 70 pools have donors on both sides. The composition is
@@ -144,8 +138,7 @@ The expression-shift map tests the age effect on the expression of each cell's n
 nb.code("""sm = tl.shift_map(adata, model, n_permutations=N_PERM, n_cores=N_CORES)
 pl.shift_map(adata, sm);""")
 nb.md("""Per cell type, both maps summarized by a group-level permutation test:""")
-nb.code("""pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);""")
+nb.code("""pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);""")
 nb.md("""The density changes as a whole in the naive and central-memory T cells (loss) and in the NK, cytotoxic and effector-memory
 populations (gain). With age shuffled among the donors (run outside this notebook), the shift map found no significant cells in
 one permutation and a fifth to a third of the cells in two others, so a shift map significant over most cells should be
@@ -174,14 +167,8 @@ nb.code("""meta["age_group"] = pd.Categorical(["old" if a > meta["age"].median()
 model_g = tl.set_model(adata, "~ age_group + sex + (1 | pool)", "age_group", sample_meta=meta)
 comp_g = tl.composition(adata, model_g, n_randomizations=N_PERM)
 gs_g = tl.expression_shifts(adata, model_g, n_permutations=N_PERM)""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(15, 7.5))
-pl.composition(comp, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool), per decade", loc="left", fontweight="bold")
-pl.composition(comp_g, ax=axs[1], show=False); axs[1].set_title("~ age_group + sex + (1 | pool), median split", loc="left", fontweight="bold")
-plt.tight_layout(); plt.show()""")
-nb.code("""fig, axs = plt.subplots(1, 2, figsize=(15, 6.5))
-pl.expression_shifts(gs, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool), per decade", loc="left", fontweight="bold")
-pl.expression_shifts(gs_g, ax=axs[1], show=False); axs[1].set_title("~ age_group + sex + (1 | pool), median split", loc="left", fontweight="bold")
-plt.tight_layout(); plt.show()""")
+nb.code("""pl.composition([comp, comp_g], title=["~ age + sex + (1 | pool), per decade", "~ age_group + sex + (1 | pool), median split"]);""")
+nb.code("""pl.expression_shifts([gs, gs_g], title=["~ age + sex + (1 | pool), per decade", "~ age_group + sex + (1 | pool), median split"]);""")
 nb.md("""The split loses evidence: 6 against 3 populations in the composition, 12 against 9 in the expression shifts. It discards the
 order of the donors within each half, so a donor of 30 and one of 65 count the same. The naive CD8 T cells are the exception in the
 expression shifts (significant only with the groups), perhaps because their change is not linear in age.
@@ -190,10 +177,7 @@ expression shifts (significant only with the groups), perhaps because their chan
 
 For the DE, the pool can also be fitted as a fixed factor (69 parameters for 200 donors) instead of a random intercept:""")
 nb.code("""de_fixed = tl.de_per_cell_type(adata, "~ age_decades + sex + pool", "age_decades", sample_meta=meta, method="limma-voom")
-fig, axs = plt.subplots(1, 2, figsize=(14, 4.5))
-pl.de_counts(de, ax=axs[0], show=False); axs[0].set_title("~ age + sex + (1 | pool): pool as a random effect", loc="left", fontweight="bold")
-pl.de_counts(de_fixed, ax=axs[1], show=False); axs[1].set_title("~ age + sex + pool: pool as a fixed effect", loc="left", fontweight="bold")
-plt.tight_layout(); plt.show()""")
+pl.de_counts([de, de_fixed], title=["~ age + sex + (1 | pool): pool as a random effect", "~ age + sex + pool: pool as a fixed effect"]);""")
 nb.md("""The DE genes of all cell types together:""")
 nb.code("""{name: sum(int((t["padj"] < 0.05).sum()) for t in d.results.values()) for name, d in [("pool random", de), ("pool fixed", de_fixed)]}""")
 nb.md("""Note the different scales: the fixed factor finds 35 genes in all cell types together against 503 with the random intercept. The within-pool correlations are small, so a parameter per
@@ -211,10 +195,7 @@ nb.code("""pl.fit_diagnostics(sh, meta);""")
 nb.code("""pl.fit_diagnostics(comp, meta);""")
 nb.md("""The donor distances left once age and sex are removed, colored by variables not included in the model:""")
 nb.code("""D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["age_decades", "sex"])
-fig, axs = plt.subplots(1, 2, figsize=(12, 4.6))
-pl.sample_map(D_res, meta, color_by="median.umi", shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"], ax=axs[0], show=False)
-pl.sample_map(D_res, meta, color_by="pool.number", shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"], ax=axs[1], show=False)
-plt.tight_layout(); plt.show()""")
+pl.sample_map([D_res, D_res], meta, color_by=["median.umi", "pool.number"], shape_by="sex", title="residual after the model", adjusted=["age_decades", "sex"]);""")
 nb.md("""The pools, through sequencing depth, remain the main structure of the expression residuals: the grouping term guards the test
 of age against them, but does not remove them from the distances.
 

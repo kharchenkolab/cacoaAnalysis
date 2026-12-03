@@ -15,11 +15,12 @@ What this notebook shows beyond the quick start:
 
 
 ```python
+%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
 import anndata
 import pandas as pd
 import matplotlib.pyplot as plt
 from cacoa import tl, pl
-N_CORES, N_PERM = 8, 999
+N_CORES, N_PERM = 16, 999
 ```
 
 ## Initialization
@@ -431,7 +432,7 @@ pl.embeddings(adata, ["cell_type", "Diagnosis"], titles=["cell type", "diagnosis
 
 
     
-![png](pf_cacoa_files/output_4_0.png)
+<img src="pf_cacoa_files/output_4_0.png" width="979" />
     
 
 
@@ -450,7 +451,7 @@ pl.design_associations(meta, test="Diagnosis");
 
 
     
-![png](pf_cacoa_files/output_7_0.png)
+<img src="pf_cacoa_files/output_7_0.png" width="786" />
     
 
 
@@ -461,7 +462,7 @@ pl.design_balance(meta, "Diagnosis");
 
 
     
-![png](pf_cacoa_files/output_8_0.png)
+<img src="pf_cacoa_files/output_8_0.png" width="970" />
     
 
 
@@ -482,7 +483,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](pf_cacoa_files/output_10_0.png)
+<img src="pf_cacoa_files/output_10_0.png" width="923" />
     
 
 
@@ -493,7 +494,7 @@ pl.covariate_summary(screen, mode="marginal");
 
 
     
-![png](pf_cacoa_files/output_11_0.png)
+<img src="pf_cacoa_files/output_11_0.png" width="761" />
     
 
 
@@ -508,7 +509,7 @@ pl.variance_partition(parts);
 
 
     
-![png](pf_cacoa_files/output_13_0.png)
+<img src="pf_cacoa_files/output_13_0.png" width="817" />
     
 
 
@@ -517,36 +518,15 @@ The sample maps (MDS of the sample distances) for one cell type, all cell types 
 
 ```python
 D_tat2 = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="Transitional AT2")
-pl.sample_map(D_tat2, meta, color_by="Processing_site", shape_by="Diagnosis", title="Transitional AT2");
-```
-
-
-    
-![png](pf_cacoa_files/output_15_0.png)
-    
-
-
-
-```python
 D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="Diagnosis", shape_by="Processing_site", title="all cell types");
-```
-
-
-    
-![png](pf_cacoa_files/output_16_0.png)
-    
-
-
-
-```python
 Dc = tl.sample_space(adata, "composition", sample_meta=meta)
-pl.sample_map(Dc, meta, color_by="Diagnosis", shape_by="Processing_site", title="composition");
+pl.sample_map([D_tat2, D, Dc], meta, color_by=["Processing_site", "Diagnosis", "Diagnosis"], shape_by=["Diagnosis", "Processing_site", "Processing_site"],
+              title=["Transitional AT2", "all cell types", "composition"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_17_0.png)
+<img src="pf_cacoa_files/output_15_0.png" width="981" />
     
 
 
@@ -559,7 +539,7 @@ pl.sample_map(D, meta, color_by="Age", shape_by="Diagnosis", title="all cell typ
 
 
     
-![png](pf_cacoa_files/output_19_0.png)
+<img src="pf_cacoa_files/output_17_0.png" width="501" />
     
 
 
@@ -573,7 +553,7 @@ pl.metadata_separation(sep);
 
 
     
-![png](pf_cacoa_files/output_21_0.png)
+<img src="pf_cacoa_files/output_19_0.png" width="684" />
     
 
 
@@ -633,14 +613,12 @@ comp_site = tl.composition(adata, "~ Diagnosis + Processing_site", "Diagnosis", 
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(15, 10))
-pl.composition(comp, title="~ Diagnosis", ax=axs[0], show=False)
-pl.composition(comp_site, title="~ Diagnosis + Processing_site", ax=axs[1]);
+pl.composition([comp, comp_site], title=["~ Diagnosis", "~ Diagnosis + Processing_site"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_29_0.png)
+<img src="pf_cacoa_files/output_27_0.png" width="998" />
     
 
 
@@ -656,7 +634,7 @@ pl.composition_samples(comp, n_top=8, ncols=4, shape_by="Gender", sample_meta=me
 
 
     
-![png](pf_cacoa_files/output_31_0.png)
+<img src="pf_cacoa_files/output_29_0.png" width="975" />
     
 
 
@@ -669,7 +647,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](pf_cacoa_files/output_33_0.png)
+<img src="pf_cacoa_files/output_31_0.png" width="907" />
     
 
 
@@ -680,7 +658,7 @@ pl.predicted_composition(comp);
 
 
     
-![png](pf_cacoa_files/output_34_0.png)
+<img src="pf_cacoa_files/output_32_0.png" width="978" />
     
 
 
@@ -697,7 +675,7 @@ pl.density_map(adata, dm);
 
 
     
-![png](pf_cacoa_files/output_36_0.png)
+<img src="pf_cacoa_files/output_34_0.png" width="974" />
     
 
 
@@ -716,16 +694,13 @@ dm_h_site = tl.density_map(adata, "~ Diagnosis + Processing_site", "Diagnosis", 
 
 
 ```python
-fig, axs = plt.subplots(1, 3, figsize=(18, 5.5))
-pl.density_map(adata, dm, panels=("z_adj",), ax=axs[0], titles=["Conos graph, ~ Diagnosis"], show=False)
-pl.density_map(adata, dm_h, panels=("z_adj",), basis="X_umap_harmony", ax=axs[1], titles=["Harmony graph, ~ Diagnosis"], show=False)
-pl.density_map(adata, dm_h_site, panels=("z_adj",), basis="X_umap_harmony", group_key=None, ax=axs[2],
-               titles=["Harmony graph, ~ Diagnosis + Processing_site"]);
+pl.density_map(adata, [dm, dm_h, dm_h_site], panels="z_adj", basis=["X_umap", "X_umap_harmony", "X_umap_harmony"],
+               titles=["Conos graph, ~ Diagnosis", "Harmony graph, ~ Diagnosis", "Harmony graph, ~ Diagnosis + Processing_site"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_39_0.png)
+<img src="pf_cacoa_files/output_37_0.png" width="974" />
     
 
 
@@ -755,20 +730,18 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](pf_cacoa_files/output_43_0.png)
+<img src="pf_cacoa_files/output_41_0.png" width="977" />
     
 
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(16, 8))
-pl.expression_shifts(sh, gsd=gs, show_genes=False, title="~ Diagnosis", ax=axs[0], show=False)
-pl.expression_shifts(sh_site, gsd=gs_site, show_genes=False, title="~ Diagnosis + Processing_site", ax=axs[1]);
+pl.expression_shifts([sh, sh_site], gsd=[gs, gs_site], title=["~ Diagnosis", "~ Diagnosis + Processing_site"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_44_0.png)
+<img src="pf_cacoa_files/output_42_0.png" width="979" />
     
 
 
@@ -782,7 +755,7 @@ pl.shift_genes(gs);
 
 
     
-![png](pf_cacoa_files/output_46_0.png)
+<img src="pf_cacoa_files/output_44_0.png" width="521" />
     
 
 
@@ -795,7 +768,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](pf_cacoa_files/output_48_0.png)
+<img src="pf_cacoa_files/output_46_0.png" width="935" />
     
 
 
@@ -806,7 +779,7 @@ pl.shift_detail(sh, "Transitional AT2", meta);
 
 
     
-![png](pf_cacoa_files/output_49_0.png)
+<img src="pf_cacoa_files/output_47_0.png" width="980" />
     
 
 
@@ -828,20 +801,18 @@ pl.shift_map(adata, sm);
 
 
     
-![png](pf_cacoa_files/output_52_0.png)
+<img src="pf_cacoa_files/output_50_0.png" width="973" />
     
 
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
-pl.shift_map(adata, sm, panels=("z_adj",), ax=axs[0], titles=["~ Diagnosis"], show=False)
-pl.shift_map(adata, sm_site, panels=("z_adj",), group_key=None, ax=axs[1], titles=["~ Diagnosis + Processing_site"]);
+pl.shift_map(adata, [sm, sm_site], panels="z_adj", titles=["~ Diagnosis", "~ Diagnosis + Processing_site"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_53_0.png)
+<img src="pf_cacoa_files/output_51_0.png" width="979" />
     
 
 
@@ -850,19 +821,12 @@ states, untestable per cell type; the site adjustment does not change it. Per ce
 
 
 ```python
-pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
+pl.map_summary_plot(adata, [dm, sm], title=["density map", "expression-shift map"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_55_0.png)
-    
-
-
-
-    
-![png](pf_cacoa_files/output_55_1.png)
+<img src="pf_cacoa_files/output_53_0.png" width="980" />
     
 
 
@@ -882,7 +846,7 @@ pl.program_scores(adata, programs);
 
 
     
-![png](pf_cacoa_files/output_57_0.png)
+<img src="pf_cacoa_files/output_55_0.png" width="879" />
     
 
 
@@ -989,6 +953,8 @@ programs.top_genes()
   </tbody>
 </table>
 </div>
+
+
 
 Most programs span several cell types and split along the compartments of the lung. P2 is higher in the IPF macrophages, ciliated
 and secretory cells and lower in the monocytes, the T cells and the AT2 cells (`FAM173A`, `TLN1`); P1 and P2 are tied in
@@ -1109,6 +1075,8 @@ split.summary
   </tbody>
 </table>
 </div>
+
+
 
 All eight programs found on the discovery half have a group-level p-value of 0.005 or less on the test half (`group_p_min`); most
 are also called cell by cell in a large part of the map (`called`, 7-94 % of the tested cells). R draws the same halves and finds
@@ -1302,7 +1270,7 @@ pl.de_counts(de);
 
 
     
-![png](pf_cacoa_files/output_64_0.png)
+<img src="pf_cacoa_files/output_64_0.png" width="977" />
     
 
 
@@ -1313,7 +1281,7 @@ pl.volcano(de, "Transitional AT2");
 
 
     
-![png](pf_cacoa_files/output_65_0.png)
+<img src="pf_cacoa_files/output_65_0.png" width="601" />
     
 
 
@@ -1328,7 +1296,7 @@ pl.enrichment(enr);
 
 
     
-![png](pf_cacoa_files/output_67_0.png)
+<img src="pf_cacoa_files/output_67_0.png" width="1225" />
     
 
 
@@ -1347,7 +1315,7 @@ pl.fit_diagnostics(sh, meta, variable="Processing_site");
 
 
     
-![png](pf_cacoa_files/output_69_0.png)
+<img src="pf_cacoa_files/output_69_0.png" width="976" />
     
 
 
@@ -1361,7 +1329,7 @@ pl.fit_diagnostics(comp, meta, variable="Processing_site");
 
 
     
-![png](pf_cacoa_files/output_71_0.png)
+<img src="pf_cacoa_files/output_71_0.png" width="976" />
     
 
 
@@ -1371,25 +1339,12 @@ removed, colored by covariates not included in the model:
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["Diagnosis"])
-for col in ["Processing_site", "Tobacco", "Age"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="Diagnosis", title="residual after the model", adjusted=["Diagnosis"])
+pl.sample_map([D_res] * 3, meta, color_by=["Processing_site", "Tobacco", "Age"], shape_by="Diagnosis", title="residual after the model", adjusted=["Diagnosis"]);
 ```
 
 
     
-![png](pf_cacoa_files/output_73_0.png)
-    
-
-
-
-    
-![png](pf_cacoa_files/output_73_1.png)
-    
-
-
-
-    
-![png](pf_cacoa_files/output_73_2.png)
+<img src="pf_cacoa_files/output_73_0.png" width="977" />
     
 
 
@@ -1407,7 +1362,7 @@ pl.sensitivity(sens);
 
 
     
-![png](pf_cacoa_files/output_75_0.png)
+<img src="pf_cacoa_files/output_75_0.png" width="991" />
     
 
 
@@ -1424,7 +1379,7 @@ pl.sensitivity(csens);
 
 
     
-![png](pf_cacoa_files/output_77_0.png)
+<img src="pf_cacoa_files/output_77_0.png" width="991" />
     
 
 

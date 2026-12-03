@@ -11,7 +11,7 @@ params:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, message = FALSE, warning = FALSE, comment = "")
+knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, fig.retina = 2, message = FALSE, warning = FALSE, comment = "")
 gsea.available <- file.exists(params$inputs) &&
   all(vapply(c("clusterProfiler", "DOSE", "fgsea", "org.Hs.eg.db"), requireNamespace, logical(1), quietly = TRUE))
 ```
@@ -44,6 +44,14 @@ d <- readRDS(params$inputs)
 d$sample.meta
 ```
 
+```{r figure-sizes, include = FALSE}
+# figure sizes for a notebook page (at most 9 x 7 inches): maps take the embedding's aspect, charts one row per cell type
+emb.aspect <- function(emb) { r <- apply(emb[, 1:2], 2, function(x) diff(range(x, na.rm = TRUE))); min(max(r[2] / r[1], 0.6), 1.5) }
+map.height <- function(n.panels, emb = d$embedding, rows = 1) min(rows * ((9 - 0.3 * n.panels) / n.panels * emb.aspect(emb) + 0.5), 7)
+chart.height <- function(n = nlevels(as.factor(d$cell.groups))) min(0.2 * n + 1.9, 7)
+sens.height <- function(n = nlevels(as.factor(d$cell.groups))) min(ceiling(min(n, 12) / 3) * 1.55 + 1.3, 7)   # plotSensitivity(): at most 12 panels, 3 a row
+```
+
 `Sample_Source` is the processing site refined by the diagnosis (within TGen the controls come from an organ-donor network,
 the IPF lungs from a transplant institute).
 
@@ -53,7 +61,7 @@ cao <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$
 cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
-```{r embedding, fig.width = 11, fig.height = 5}
+```{r embedding, fig.width = 9, fig.height = map.height(2, d$embedding)}
 cao$plotEmbedding(color.by = c("cell.groups", "Diagnosis"), size = 0.1, alpha = 0.1)
 ```
 
@@ -74,7 +82,7 @@ print(cao$checkDesign(test = "Diagnosis"))
 cao$plotDesign("associations")
 ```
 
-```{r plot-design-balance, fig.width = 10, fig.height = 5.5}
+```{r plot-design-balance, fig.width = 9, fig.height = 5.5}
 cao$plotDesign("balance")
 ```
 
@@ -91,7 +99,7 @@ cao$screenCovariates(covariates = c("Diagnosis", "Processing_site", "Age", "Gend
                                     "median.umi", "percent.mt"))
 ```
 
-```{r plot-screen, fig.width = 10, fig.height = 5}
+```{r plot-screen, fig.width = 9, fig.height = 5}
 cao$plotCovariateScreen()
 ```
 
@@ -105,13 +113,13 @@ age. Diagnosis and age have the same profile across cell types: adjusted for eac
 The variance partition splits the between-sample variation of each cell type into the parts only the diagnosis, the site or
 age explain, and the shared part:
 
-```{r plot-varpart, fig.width = 10, fig.height = 4.5}
+```{r plot-varpart, fig.width = 9, fig.height = 4.5}
 cao$plotVariancePartition(c("Diagnosis", "Processing_site", "Age"))
 ```
 
 The sample maps (MDS of the sample distances) for one cell type, all cell types together, and the composition:
 
-```{r plot-sample-maps, fig.width = 15, fig.height = 4}
+```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(
   cao$plotSampleDistances(cell.type = "Transitional AT2", color.by = "Processing_site", shape.by = "Diagnosis"),
   cao$plotSampleDistances(color.by = "Diagnosis", shape.by = "Processing_site"),
@@ -163,9 +171,8 @@ cao$estimateComposition()
 cao$estimateComposition(formula = ~ Diagnosis + Processing_site, name = "coda.site")
 ```
 
-```{r plot-composition, fig.width = 15, fig.height = 11}
-cowplot::plot_grid(cao$plotComposition(title = "~ Diagnosis"),
-                   cao$plotComposition(name = "coda.site", title = "~ Diagnosis + Processing_site"), ncol = 2)
+```{r plot-composition, fig.width = 9, fig.height = chart.height()}
+cao$plotComposition(name = c("coda", "coda.site"), title = c("~ Diagnosis", "~ Diagnosis + Processing_site"))
 ```
 
 Five epithelial populations change (filled points): the basal, `SCGB3A2+` and aberrant basaloid `KRT5-/KRT17+` cells expand in
@@ -174,7 +181,7 @@ in the paper. Adjusting for the site changes neither the loadings nor which cell
 
 The samples behind the loadings (open symbols: samples without cells of the type):
 
-```{r composition-samples, fig.width = 12, fig.height = 5.5}
+```{r composition-samples, fig.width = 9, fig.height = 5.5}
 cao$plotCompositionSamples(n.top = 8, shape.by = "Gender")
 ```
 
@@ -183,11 +190,11 @@ AT1 cells are rare in every IPF lung; the basal and `KRT5-/KRT17+` cells are abs
 The contrast tree explains the change with a few balances (each node compares the geometric-mean proportions of its two sides),
 and the predicted proportions do not depend on a reference:
 
-```{r contrast-tree, fig.width = 13, fig.height = 6.5}
+```{r contrast-tree, fig.width = 9, fig.height = 6.5}
 cao$plotContrastTree()
 ```
 
-```{r predicted-proportions, fig.width = 13, fig.height = 4.5}
+```{r predicted-proportions, fig.width = 9, fig.height = 4.5}
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
@@ -197,7 +204,7 @@ The density map asks the same question without the annotation: in diffusion neig
 one condition are denser. Panels: the log2 fold change of the density, its z-score against the pooled null, and the adjusted
 z-score (outlined: regions where most cells are significant).
 
-```{r density, fig.width = 13, fig.height = 4.6}
+```{r density, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
@@ -219,7 +226,7 @@ cao.h$estimateDensityMap()
 cao.h$estimateDensityMap(formula = ~ Diagnosis + Processing_site, name = "density.site")
 ```
 
-```{r plot-density-harmony, fig.width = 15, fig.height = 5}
+```{r plot-density-harmony, fig.width = 9, fig.height = map.height(3, d$alternatives$harmony$embedding, rows = 1)}
 cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "Conos graph, ~ Diagnosis")),
                    cao.h$plotDensityMap(panels = "z.adj", titles = c(z.adj = "Harmony graph, ~ Diagnosis")),
                    cao.h$plotDensityMap(name = "density.site", panels = "z.adj", cell.groups = NULL,
@@ -243,9 +250,9 @@ cao$estimateExpressionShifts()
 cao$estimateExpressionShifts(formula = ~ Diagnosis + Processing_site, name = "shifts.site")
 ```
 
-```{r plot-shifts, fig.width = 18, fig.height = 9}
-cowplot::plot_grid(cao$plotExpressionShifts(title = "~ Diagnosis"),
-                   cao$plotExpressionShifts(name = "shifts.site", title = "~ Diagnosis + Processing_site"), ncol = 2)
+```{r plot-shifts, fig.width = 9, fig.height = chart.height()}
+cao$plotExpressionShifts(name = c("expression.shifts", "shifts.site"),
+                         title = c("~ Diagnosis", "~ Diagnosis + Processing_site"))
 ```
 
 19 of the 30 tested cell types shift. The largest shifts are in the epithelium (proliferating epithelial cells, transitional
@@ -255,20 +262,20 @@ be tested. The site-adjusted fit gives the same order and almost the same signif
 
 The genes behind the largest shifts (dots: changed at a gene-level FDR of 10 %; size |z|, color log2 fold change):
 
-```{r shift-genes, fig.width = 7, fig.height = 8}
+```{r shift-genes, fig.width = 5.5, fig.height = 6}
 cao$plotExpressionShiftGenes()
 ```
 
 The dispersion change (`effect = "var"`) asks whether one condition is more heterogeneous:
 
-```{r plot-var, fig.width = 8, fig.height = 8}
+```{r plot-var, fig.width = 7.5, fig.height = chart.height()}
 cao$plotExpressionShifts(effect = "var")
 ```
 
 One cell type in detail: the samples on the first two MDS axes of its distances, and each sample's distance to its group's
 center.
 
-```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
+```{r plot-shift-detail, fig.width = 9, fig.height = 3.8}
 cao$plotShiftDetail("Transitional AT2")
 ```
 
@@ -282,11 +289,11 @@ cao$estimateShiftMap(keep.genes = TRUE)
 cao$estimateShiftMap(formula = ~ Diagnosis + Processing_site, name = "shift.map.site")
 ```
 
-```{r plot-shift-map, fig.width = 13, fig.height = 4.6}
+```{r plot-shift-map, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$plotShiftMap()
 ```
 
-```{r plot-shift-map-site, fig.width = 11, fig.height = 5}
+```{r plot-shift-map-site, fig.width = 9, fig.height = map.height(2, d$embedding, rows = 1)}
 cowplot::plot_grid(cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "~ Diagnosis")),
                    cao$plotShiftMap(name = "shift.map.site", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "~ Diagnosis + Processing_site")),
                    ncol = 2)
@@ -298,7 +305,7 @@ adjustment does not change the map.
 
 Per cell type, an exact group-level test of each map (the label gives the share of the type's cells that are significant):
 
-```{r map-summary, fig.width = 11, fig.height = 4.5}
+```{r map-summary, fig.width = 9, fig.height = chart.height()}
 cao$estimateMapSummary("cell.density")
 cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
@@ -318,7 +325,7 @@ broadest; they are found and described on the same data, so they are descriptive
 cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 ```
 
-```{r gene-program-scores, fig.width = 13, fig.height = 9}
+```{r gene-program-scores, fig.width = 9, fig.height = map.height(4, rows = 3)}
 cao$plotGeneProgramScores()
 ```
 
@@ -339,7 +346,7 @@ tell.
 
 The genes of program 1:
 
-```{r gene-program-genes, fig.width = 12, fig.height = 11}
+```{r gene-program-genes, fig.width = 9, fig.height = map.height(3, rows = 3)}
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
@@ -379,12 +386,12 @@ group the terms into clusters named by their most frequent words, one column per
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
 ```
 
-```{r plot-gsea-up, eval = gsea.available, fig.width = 10, fig.height = 9}
+```{r plot-gsea-up, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-```{r plot-gsea-down, eval = gsea.available, fig.width = 10, fig.height = 9}
+```{r plot-gsea-down, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
@@ -394,7 +401,7 @@ activation in the lymphocytes and myeloid cells. Down: translation, ribosome and
 fibroblasts. The top terms of the transitional AT2 cells are the extracellular-matrix, adhesion and migration program of the
 aberrant alveolar repair described in the paper:
 
-```{r plot-gsea-tat2, eval = gsea.available, fig.width = 9, fig.height = 7.5}
+```{r plot-gsea-tat2, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotEnrichment(cell.type = "Transitional AT2", name = "GSEA", genes = "up", n = 15)
 ```
 
@@ -406,7 +413,7 @@ The fit diagnostics show, for each sample and cell type, how far the sample lies
 leaving it out moves the estimate (right). Patterns to look for: a row with many dark tiles (one sample driving several results),
 a column (a cell type the model fits poorly), or rows of one color that lean the same way (a covariate missing from the model).
 
-```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
+```{r fit-diagnostics-shifts, fig.width = 9, fig.height = 6}
 cao$plotFitDiagnostics("expression.shifts", color.by = "Processing_site")
 ```
 
@@ -414,7 +421,7 @@ For the shifts, the TGen samples lie somewhat further from the fit than the Vand
 spread within the arms, which the balanced design absorbs. One TGen lung, THD0005, moves several shifts at once (mast, plasma and
 proliferating T cells) by about one standard error; none of the significant results rests on it alone.
 
-```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
+```{r fit-diagnostics-composition, fig.width = 9, fig.height = 6}
 cao$plotFitDiagnostics("composition", color.by = "Processing_site")
 ```
 
@@ -423,7 +430,7 @@ For the composition, the residuals are scattered without a site pattern; two sin
 
 The sample distances left after the diagnosis is removed, colored by covariates not included in the model:
 
-```{r residual-maps, fig.width = 15, fig.height = 4.5}
+```{r residual-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Processing_site", shape.by = "Diagnosis"),
                    cao$plotSampleDistances(values = "residual", color.by = "Tobacco", shape.by = "Diagnosis"),
                    cao$plotSampleDistances(values = "residual", color.by = "Age", shape.by = "Diagnosis"), ncol = 3)
@@ -442,7 +449,7 @@ cao$checkSensitivity(covariate.sets = list(current = ~ Diagnosis, "plus Processi
                                            "plus site and Age" = ~ Diagnosis + Processing_site + Age))
 ```
 
-```{r plot-sensitivity, fig.width = 14, fig.height = 12}
+```{r plot-sensitivity, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity()
 ```
 
@@ -457,7 +464,7 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
                                                                      "plus Age" = ~ Diagnosis + Age, "plus percent.mt" = ~ Diagnosis + percent.mt))
 ```
 
-```{r plot-sensitivity-composition, fig.width = 14, fig.height = 12}
+```{r plot-sensitivity-composition, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity(analysis = "composition")
 ```
 

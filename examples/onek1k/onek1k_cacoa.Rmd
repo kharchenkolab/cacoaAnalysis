@@ -11,7 +11,7 @@ params:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, message = FALSE, warning = FALSE, comment = "")
+knitr::opts_chunk$set(eval = file.exists(params$inputs), fig.width = 8, fig.height = 4.5, dpi = 110, fig.retina = 2, message = FALSE, warning = FALSE, comment = "")
 gsea.available <- file.exists(params$inputs) &&
   all(vapply(c("clusterProfiler", "DOSE", "fgsea", "org.Hs.eg.db"), requireNamespace, logical(1), quietly = TRUE))
 ```
@@ -46,13 +46,21 @@ str(d[c("counts", "sample.per.cell", "cell.groups", "embedding", "graph")], max.
 summary(d$sample.meta)
 ```
 
+```{r figure-sizes, include = FALSE}
+# figure sizes for a notebook page (at most 9 x 7 inches): maps take the embedding's aspect, charts one row per cell type
+emb.aspect <- function(emb) { r <- apply(emb[, 1:2], 2, function(x) diff(range(x, na.rm = TRUE))); min(max(r[2] / r[1], 0.6), 1.5) }
+map.height <- function(n.panels, emb = d$embedding, rows = 1) min(rows * ((9 - 0.3 * n.panels) / n.panels * emb.aspect(emb) + 0.5), 7)
+chart.height <- function(n = nlevels(as.factor(d$cell.groups))) min(0.2 * n + 1.9, 7)
+sens.height <- function(n = nlevels(as.factor(d$cell.groups))) min(ceiling(min(n, 12) / 3) * 1.55 + 1.3, 7)   # plotSensitivity(): at most 12 panels, 3 a row
+```
+
 ```{r construct}
 cao <- Cacoa$new(d$counts, sample.metadata = d$sample.meta, sample.per.cell = d$sample.per.cell, cell.groups = d$cell.groups,
                  embedding = d$embedding, graph = d$graph, n.cores = params$n.cores, verbose = FALSE)
 cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 ```
 
-```{r embedding, fig.width = 11, fig.height = 5}
+```{r embedding, fig.width = 9, fig.height = map.height(2, d$embedding)}
 cowplot::plot_grid(cao$plotEmbedding(color.by = "cell.groups", title = "cell type", size = 0.1, alpha = 0.1),
                    cao$plotEmbedding(color.by = "age", title = "donor age", size = 0.1, alpha = 0.3), ncol = 2)
 ```
@@ -74,7 +82,7 @@ print(cao$checkDesign(test = "age"))
 cao$plotDesign("associations")
 ```
 
-```{r plot-design-balance, fig.width = 11, fig.height = 6.5}
+```{r plot-design-balance, fig.width = 9, fig.height = 6.5}
 cao$plotDesign("balance")
 ```
 
@@ -90,7 +98,7 @@ The covariate screen tests each column against the between-donor distances of ea
 cao$screenCovariates(covariates = c("age", "sex", "median.umi", "pool.number", "n.cells.all"))
 ```
 
-```{r plot-screen, fig.width = 10, fig.height = 6}
+```{r plot-screen, fig.width = 9, fig.height = 6}
 cao$plotCovariateScreen()
 ```
 
@@ -101,14 +109,14 @@ cao$plotCovariateSummary(mode = "marginal")
 The variance partition splits each cell type's between-donor variation into the parts only age, only sex or only the sequencing
 depth explains:
 
-```{r plot-varpart, fig.width = 10, fig.height = 5}
+```{r plot-varpart, fig.width = 9, fig.height = 5}
 cao$plotVariancePartition(c("age", "sex", "median.umi"))
 ```
 
 The sample maps place the donors by the distances between their profiles: of the naive CD8 T cells, of all cell types together,
 and of the composition.
 
-```{r plot-sample-maps, fig.width = 15, fig.height = 4.5}
+```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(
   cao$plotSampleDistances(cell.type = "CD8 Naive", color.by = "age", shape.by = "sex"),
   cao$plotSampleDistances(color.by = "age", shape.by = "sex"),
@@ -118,7 +126,7 @@ cowplot::plot_grid(
 On the expression map (middle) the donors fall into two groups, which neither age nor sex explains. Colored by the sequencing
 depth and by the pool:
 
-```{r plot-sample-maps-depth, fig.width = 15, fig.height = 4.5}
+```{r plot-sample-maps-depth, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(
   cao$plotSampleDistances(color.by = "median.umi", shape.by = "sex"),
   cao$plotSampleDistances(color.by = "pool.number", shape.by = "sex"),
@@ -154,7 +162,7 @@ cao$model
 
 Here we estimate the change of each population's log proportion per decade, relative to the populations that do not change:
 
-```{r composition, fig.width = 8, fig.height = 7.5}
+```{r composition, fig.width = 7.5, fig.height = chart.height()}
 cao$estimateComposition()
 cao$plotComposition()
 ```
@@ -162,7 +170,7 @@ cao$plotComposition()
 Six populations change with age: naive CD8 T cells decline most (1.5-fold per decade), naive CD4 T cells decline, and CD16
 monocytes, cytotoxic CD4 T cells, NK cells and effector-memory CD8 T cells expand.
 
-```{r contrast-tree, fig.width = 11, fig.height = 7}
+```{r contrast-tree, fig.width = 9, fig.height = 7}
 cao$plotContrastTree()
 ```
 
@@ -171,7 +179,7 @@ largest single component.
 
 The donors' own proportions against their age:
 
-```{r composition-samples, fig.width = 13, fig.height = 8.5}
+```{r composition-samples, fig.width = 9, fig.height = 7}
 cao$plotCompositionSamples(n.top = 8, shape.by = "sex")
 ```
 
@@ -181,7 +189,7 @@ The naive CD8 fraction falls from about 10 % of the cells in the twenties to 1-2
 
 The density map asks the same question without the annotation, in diffusion neighborhoods of the cell graph:
 
-```{r density, fig.width = 13, fig.height = 4.6}
+```{r density, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
@@ -200,7 +208,7 @@ and test it with gsd:
 cao$estimateExpressionShifts()
 ```
 
-```{r plot-shifts, fig.width = 9, fig.height = 6}
+```{r plot-shifts, fig.width = 7.5, fig.height = chart.height()}
 cao$plotExpressionShifts()
 ```
 
@@ -209,7 +217,7 @@ genes; the naive CD4 T cells have the largest significant shift and the most cha
 
 The genes with the strongest age dependence in the most shifted cell types:
 
-```{r shift-genes, fig.width = 7, fig.height = 8}
+```{r shift-genes, fig.width = 5.5, fig.height = 6}
 cao$plotExpressionShiftGenes()
 ```
 
@@ -218,14 +226,14 @@ whole-blood expression. In the NK cells PTGDS increases and XCL2 decreases.
 
 Do donors become more or less different from each other with age? The dispersion effect:
 
-```{r plot-var, fig.width = 8, fig.height = 6}
+```{r plot-var, fig.width = 7.5, fig.height = chart.height()}
 cao$plotExpressionShifts(effect = "var")
 ```
 
 Only the naive CD8 T cells become more dispersed with age. The dagger marks that their cell numbers decline with age, which can
 make this test anticonservative.
 
-```{r plot-shift-detail, fig.width = 12, fig.height = 3.8}
+```{r plot-shift-detail, fig.width = 9, fig.height = 3.8}
 cao$plotShiftDetail("CD4 Naive")
 ```
 
@@ -235,7 +243,7 @@ For the naive CD4 T cells, the age effect does not separate the donors on the ma
 
 The expression-shift map tests the age effect on the expression of each cell's neighborhood:
 
-```{r shift-map, fig.width = 13, fig.height = 4.6}
+```{r shift-map, fig.width = 9, fig.height = map.height(3, d$embedding)}
 cao$estimateShiftMap()
 cao$plotShiftMap()
 ```
@@ -243,7 +251,7 @@ cao$plotShiftMap()
 The map finds significant expression changes in nearly all T and NK cells and in parts of the B cells. Per cell type, both maps
 summarized by a group-level permutation test:
 
-```{r map-summary, fig.width = 11, fig.height = 4.5}
+```{r map-summary, fig.width = 9, fig.height = chart.height()}
 cao$estimateMapSummary("cell.density")
 cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
@@ -283,12 +291,12 @@ frequent words of the terms, up and down with age:
 cao$estimateEnrichment(type = "GSEA", org.db = org.Hs.eg.db::org.Hs.eg.db, seed = TRUE, n.cores = 1)
 ```
 
-```{r plot-gsea-up, eval = gsea.available, fig.width = 10, fig.height = 8}
+```{r plot-gsea-up, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-```{r plot-gsea-down, eval = gsea.available, fig.width = 10, fig.height = 8}
+```{r plot-gsea-down, eval = gsea.available, fig.width = 9, fig.height = 7}
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
@@ -317,14 +325,14 @@ cao$estimateExpressionShifts(name = "expression.shifts.groups")
 cao$setModel(~ age + sex + (1 | pool), test = "age", numeric.step = 10, verbose = FALSE)
 ```
 
-```{r age-groups-composition, fig.width = 15, fig.height = 7.5}
-cowplot::plot_grid(cao$plotComposition() + ggplot2::ggtitle("~ age + sex + (1 | pool), per decade"),
-                   cao$plotComposition(name = "composition.groups") + ggplot2::ggtitle("~ age.group + sex + (1 | pool), median split"), ncol = 2)
+```{r age-groups-composition, fig.width = 9, fig.height = chart.height()}
+cao$plotComposition(name = c("coda", "composition.groups"),
+                    title = c("~ age + sex + (1 | pool), per decade", "~ age.group + sex + (1 | pool), median split"))
 ```
 
-```{r age-groups-shifts, fig.width = 16, fig.height = 6}
-cowplot::plot_grid(cao$plotExpressionShifts(title = "~ age + sex + (1 | pool), per decade"),
-                   cao$plotExpressionShifts(name = "expression.shifts.groups", title = "~ age.group + sex + (1 | pool), median split"), ncol = 2)
+```{r age-groups-shifts, fig.width = 9, fig.height = chart.height()}
+cao$plotExpressionShifts(name = c("expression.shifts", "expression.shifts.groups"),
+                         title = c("~ age + sex + (1 | pool), per decade", "~ age.group + sex + (1 | pool), median split"))
 ```
 
 The split loses evidence: 6 against 3 populations in the composition, 12 against 9 in the expression shifts. It discards the order
@@ -335,7 +343,7 @@ expression shifts (significant only with the groups), perhaps because their chan
 
 For the DE, the pool can also be fitted as a fixed factor (69 parameters for 200 donors) instead of a random intercept:
 
-```{r de-pool-fixed, fig.width = 11, fig.height = 4.5}
+```{r de-pool-fixed, fig.width = 9, fig.height = 4.5}
 cao$setModel(~ age + sex + pool, test = "age", numeric.step = 10, verbose = FALSE)
 cao$estimateDEPerCellType(test = "limma-voom", name = "de.pool.fixed")
 cao$setModel(~ age + sex + (1 | pool), test = "age", numeric.step = 10, verbose = FALSE)
@@ -353,7 +361,7 @@ within-pool correlations are small, so a parameter per pool costs more degrees o
 How much each donor moves each shift when it is left out, in jackknife standard errors (values beyond 1 would mean that a result
 rests on a single donor):
 
-```{r plot-influence, fig.width = 10, fig.height = 5.5}
+```{r plot-influence, fig.width = 9, fig.height = 5.5}
 cao$plotSampleInfluence()
 ```
 
@@ -363,11 +371,11 @@ The fit diagnostics show, per cell type, each donor's residual (left) and its in
 for: one group of donors (here colored by sequencing depth) systematically above or below zero points to a variable missing from
 the model; single donors beyond the dotted lines are outliers that may drive the result.
 
-```{r fit-diagnostics-shifts, fig.width = 12, fig.height = 6}
+```{r fit-diagnostics-shifts, fig.width = 9, fig.height = 6}
 cao$plotFitDiagnostics("expression.shifts", color.by = "median.umi")
 ```
 
-```{r fit-diagnostics-composition, fig.width = 12, fig.height = 6}
+```{r fit-diagnostics-composition, fig.width = 9, fig.height = 6}
 cao$plotFitDiagnostics("composition", color.by = "median.umi")
 ```
 
@@ -377,7 +385,7 @@ types (named), but none changes a loading by a standard error.
 
 The donor distances left once age and sex are removed, colored by variables not included in the model:
 
-```{r residual-maps, fig.width = 15, fig.height = 4.5}
+```{r residual-maps, fig.width = 9, fig.height = 3.4}
 cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "sex"),
                    cao$plotSampleDistances(values = "residual", color.by = "pool.number", shape.by = "sex"),
                    cao$plotSampleDistances(space = "composition", values = "residual", color.by = "median.umi", shape.by = "sex"), ncol = 3)
@@ -396,7 +404,7 @@ cao$checkSensitivity(covariate.sets = list(current = ~ age + sex + (1 | pool), "
                                            "without the pool" = ~ age + sex, "plus median.umi" = ~ age + sex + median.umi + (1 | pool)))
 ```
 
-```{r plot-sensitivity, fig.width = 12, fig.height = 10}
+```{r plot-sensitivity, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity()
 ```
 
@@ -405,7 +413,7 @@ cao$checkSensitivity(analysis = "composition", covariate.sets = list(current = ~
                                                                      "without the pool" = ~ age + sex, "plus median.umi" = ~ age + sex + median.umi + (1 | pool)))
 ```
 
-```{r plot-sensitivity-composition, fig.width = 12, fig.height = 9}
+```{r plot-sensitivity-composition, fig.width = 9, fig.height = sens.height()}
 cao$plotSensitivity(analysis = "composition")
 ```
 

@@ -83,7 +83,7 @@ cao$sample.groups.palette <- c(Control = "#4575b4", AD = "#d73027")
 cao$plotEmbedding(color.by = c("cell.groups", "condition"), size = 0.3, alpha = 0.3, font.size = 3)
 ```
 
-![](alz_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/embedding-1.png" width="990" />
 
 The oligodendrocytes separate by condition on the embedding, and the AD
 nuclei of the OPCs sit on one side of their cluster.
@@ -130,13 +130,13 @@ print(cao$checkDesign(test = "condition", covariates = c("batch", "sex", "n.cell
 cao$plotDesign("associations")
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-design-assoc-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-design-assoc-1.png" width="715" />
 
 ``` r
 cao$plotDesign("balance")
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-design-balance-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-design-balance-1.png" width="990" />
 
 Each batch holds one condition, so a batch effect cannot be separated
 from the disease effect, and `~ condition + batch` cannot be fit. The
@@ -158,13 +158,13 @@ screen <- cao$screenCovariates()
 cao$plotCovariateScreen()
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-screen-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-screen-1.png" width="990" />
 
 ``` r
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-screen-summary-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-screen-summary-1.png" width="880" />
 
 Alone, the condition is associated with the four glial types, the
 mitochondrial fraction with all five tested types. Adjusted for each
@@ -180,7 +180,7 @@ only by sex, and jointly:
 cao$plotVariancePartition(c("condition", "median.pct.mt", "sex"))
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-varpart-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-varpart-1.png" width="990" />
 
 The condition and the mitochondrial fraction each have a unique share;
 sex explains little.
@@ -196,7 +196,7 @@ cowplot::plot_grid(
   ncol = 3)
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-sample-maps-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
 
 The two samples of a batch are neighbors. The batch explains more of the
 distances than the condition (adjusted R² 0.51 against 0.21), and of the
@@ -211,7 +211,7 @@ cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-![](alz_cacoa_files/figure-gfm/metadata-separation-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/metadata-separation-1.png" width="770" />
 
 ### Setting the model
 
@@ -246,7 +246,7 @@ cao$estimateComposition()
 cao$plotComposition()
 ```
 
-![](alz_cacoa_files/figure-gfm/composition-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/composition-1.png" width="825" />
 
 AD samples have more oligodendrocytes and fewer OPCs (adjusted p 0.026
 for both); the astrocyte loading is negative but not significant. The
@@ -256,13 +256,13 @@ contrast tree summarizes the change with as few balances as possible:
 cao$plotContrastTree()
 ```
 
-![](alz_cacoa_files/figure-gfm/contrast-tree-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/contrast-tree-1.png" width="770" />
 
 ``` r
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-![](alz_cacoa_files/figure-gfm/predicted-proportions-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/predicted-proportions-1.png" width="770" />
 
 The predicted proportions do not depend on a reference: oligodendrocytes
 make up 46 % of the nuclei in the controls and 78 % in AD, astrocytes 27
@@ -273,7 +273,7 @@ and men as different symbols:
 cao$plotCompositionSamples(n.top = 6, shape.by = "sex")
 ```
 
-![](alz_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/composition-samples-1.png" width="990" />
 
 ### Cluster-free
 
@@ -285,7 +285,7 @@ cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-![](alz_cacoa_files/figure-gfm/density-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/density-1.png" width="990" />
 
 The map follows the type boundaries: the OPCs and astrocytes are
 depleted in AD and the oligodendrocytes enriched.
@@ -307,7 +307,7 @@ cao$estimateExpressionShifts()
 cao$plotExpressionShifts()
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-shifts-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-shifts-1.png" width="825" />
 
 Five of the six cell types shift significantly (adjusted p
 0.0065-0.018), the astrocytes, oligodendrocytes and OPCs most. The
@@ -322,7 +322,7 @@ change):
 cao$plotExpressionShiftGenes()
 ```
 
-![](alz_cacoa_files/figure-gfm/shift-genes-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/shift-genes-1.png" width="605" />
 
 Among them are the reactive-astrocyte markers `GFAP`, `NEAT1` and
 `ITGB4`, the glucocorticoid-responsive `FKBP5` (up in all four glial
@@ -335,7 +335,7 @@ more among themselves:
 cao$plotExpressionShifts(effect = "var")
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-var-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-var-1.png" width="825" />
 
 Only the oligodendrocytes are significantly more heterogeneous in AD
 (adjusted p 0.011). The detail shows where this comes from:
@@ -344,7 +344,7 @@ Only the oligodendrocytes are significantly more heterogeneous in AD
 cao$plotShiftDetail("oligo", label.samples = TRUE)
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-shift-detail-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-shift-detail-1.png" width="990" />
 
 The AD samples form two groups, `AD3`/`AD4` (one batch, technically like
 the controls) and the other four: the dispersion effect is the batch
@@ -361,7 +361,7 @@ cao$estimateShiftMap(keep.genes = TRUE)
 cao$plotShiftMap()
 ```
 
-![](alz_cacoa_files/figure-gfm/shift-map-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/shift-map-1.png" width="990" />
 
 The OPCs and astrocytes shift most. Per cell type, both maps are
 summarized by a group-level test (labels: the share of the type’s nuclei
@@ -373,7 +373,7 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-![](alz_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/map-summary-1.png" width="990" />
 
 The density change is significant in the OPCs, astrocytes and
 oligodendrocytes; the expression shift in all six types, including the
@@ -399,7 +399,7 @@ programs <- cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 cao$plotGeneProgramScores()
 ```
 
-![](alz_cacoa_files/figure-gfm/gene-program-scores-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/gene-program-scores-1.png" width="990" />
 
 Per program, its genes most correlated with the program’s score:
 
@@ -448,7 +448,7 @@ The genes of program 1:
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
-![](alz_cacoa_files/figure-gfm/gene-program-genes-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/gene-program-genes-1.png" width="990" />
 
 Programs found and described on the same data are descriptive. The
 split-sample test finds programs on one half of the samples and tests
@@ -503,7 +503,7 @@ head(cao$test.results$de[["astro"]]$res[, c("Gene", "log2FoldChange", "pvalue", 
 cao$plotDECounts()
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-de-counts-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-de-counts-1.png" width="880" />
 
 The astrocytes have the most DE genes (about 350), then the OPCs and
 oligodendrocytes. The counts follow statistical power, not the size of
@@ -513,7 +513,7 @@ the shift: the OPCs come before the oligodendrocytes here.
 cao$plotVolcano(cell.types = "astro")
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-volcano-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-volcano-1.png" width="715" />
 
 Gene-set enrichment (GSEA of the GO biological processes) ranks each
 cell type’s genes by their signed DE z-score; the collapsed plots group
@@ -528,14 +528,14 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 20, clust.meth
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-gsea-up-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-gsea-up-1.png" width="990" />
 
 ``` r
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 15, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative"))
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-gsea-down-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-gsea-down-1.png" width="990" />
 
 Protein folding is up in the OPCs, neurons, microglia and astrocytes;
 immune and defense responses in the astrocytes. The down-regulated terms
@@ -546,7 +546,7 @@ the astrocytes:
 cao$plotEnrichment(cell.type = "astro", name = "GSEA", genes = "up", n = 15)
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-gsea-astro-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-gsea-astro-1.png" width="990" />
 
 ## Controlling for the batch
 
@@ -571,18 +571,17 @@ Composition and expression shifts without (left) and with (right)
 control for the batch:
 
 ``` r
-cowplot::plot_grid(cao$plotComposition(title = "~ condition"),
-                   cao$plotComposition(name = "coda.batch", title = "~ condition + (1 | batch)"), ncol = 2)
+cao$plotComposition(name = c("coda", "coda.batch"), title = c("~ condition", "~ condition + (1 | batch)"))
 ```
 
-![](alz_cacoa_files/figure-gfm/batch-compare-composition-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/batch-compare-composition-1.png" width="990" />
 
 ``` r
-cowplot::plot_grid(cao$plotExpressionShifts(title = "~ condition"),
-                   cao$plotExpressionShifts(name = "shifts.batch", title = "~ condition + (1 | batch)"), ncol = 2)
+cao$plotExpressionShifts(name = c("expression.shifts", "shifts.batch"),
+                         title = c("~ condition", "~ condition + (1 | batch)"))
 ```
 
-![](alz_cacoa_files/figure-gfm/batch-compare-shifts-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/batch-compare-shifts-1.png" width="990" />
 
 The cluster-free maps (adjusted z-scores) without (left) and with
 (right) control for the batch:
@@ -595,7 +594,7 @@ cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "dens
                    ncol = 2)
 ```
 
-![](alz_cacoa_files/figure-gfm/batch-compare-maps-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/batch-compare-maps-1.png" width="990" />
 
 With six batches, three per condition, there are only 20 permutations,
 and each gives the same statistic as its mirror image (the two labels
@@ -613,7 +612,7 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "batc
                    cao$plotSampleDistances(values = "residual", color.by = "median.pct.mt", shape.by = "condition"), ncol = 2)
 ```
 
-![](alz_cacoa_files/figure-gfm/batch-residuals-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/batch-residuals-1.png" width="990" />
 
 It is: the batch explains 32 % of the residual variation (p 0.003), and
 the two samples of `AD1_AD2` and of `AD3_AD4` overlap. Patients
@@ -639,7 +638,7 @@ standard errors):
 cao$plotSampleInfluence()
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-influence-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-influence-1.png" width="880" />
 
 Leaving out `AD3` or `AD4` increases the shift in every cell type: they
 pull the AD mean toward the controls. All changes stay below one
@@ -657,7 +656,7 @@ more heterogeneous).
 cao$plotFitDiagnostics("expression.shifts", color.by = "batch")
 ```
 
-![](alz_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png" width="990" />
 
 Here the two samples of each batch move together: `AD3` and `AD4` lie
 furthest from the AD fit in the oligodendrocytes and have the largest
@@ -669,7 +668,7 @@ heterogeneity seen in the dispersion test.
 cao$plotFitDiagnostics("composition", color.by = "batch")
 ```
 
-![](alz_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png" width="990" />
 
 In the composition, the residuals again come in batch pairs
 (`AD3`/`AD4`, `AD5`/`AD6`), and `AD5` alone carries the oligodendrocyte
@@ -690,7 +689,7 @@ sens <- cao$checkSensitivity(covariate.sets = list(current = ~ condition, "plus 
 cao$plotSensitivity()
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-sensitivity-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-sensitivity-1.png" width="990" />
 
 The four glial types are significant in all five models, and adding the
 mitochondrial fraction makes their shifts larger, not smaller: removing
@@ -709,7 +708,7 @@ csens <- cao$checkSensitivity(analysis = "composition", covariate.sets = list(cu
 cao$plotSensitivity(analysis = "composition")
 ```
 
-![](alz_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png)<!-- -->
+<img src="alz_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png" width="990" />
 
 The OPC and oligodendrocyte loadings keep their size and significance
 under both adjustments; the oligodendrocyte loading is flagged as driven

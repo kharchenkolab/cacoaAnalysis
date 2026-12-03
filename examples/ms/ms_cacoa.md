@@ -136,7 +136,7 @@ cao$setOptions(n.permutations = params$n.permutations, seed = 1)
 cao$plotEmbedding(color.by = c("cell.groups", "diagnosis"), size = 0.2, alpha = 0.2)
 ```
 
-![](ms_cacoa_files/figure-gfm/embedding-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/embedding-1.png" width="990" />
 
 MS and control nuclei mix within most cell types but occupy different
 parts of the oligodendrocytes (OL) and the upper-layer excitatory
@@ -206,13 +206,13 @@ print(cao$checkDesign(test = "diagnosis"))
 cao$plotDesign("associations")
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-design-assoc-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-design-assoc-1.png" width="770" />
 
 ``` r
 cao$plotDesign("balance")
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-design-balance-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-design-balance-1.png" width="990" />
 
 The batches are the problem: capture batch CAP7 (sequencing batch SEQ5)
 holds controls only, CAP3, CAP4 and CAP6 (SEQ2, SEQ4) MS samples only,
@@ -239,13 +239,13 @@ screen <- cao$screenCovariates(covariates = c("diagnosis", "Capbatch", "Seqbatch
 cao$plotCovariateScreen()
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-screen-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-screen-1.png" width="990" />
 
 ``` r
 cao$plotCovariateSummary(mode = "marginal")
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-screen-summary-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-screen-summary-1.png" width="880" />
 
 The batches dominate: the capture and the sequencing batch are
 associated with expression in 11 and 13 of the 15 screened cell types
@@ -264,7 +264,7 @@ only by age, and jointly:
 cao$plotVariancePartition(c("diagnosis", "Capbatch", "age"))
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-varpart-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-varpart-1.png" width="990" />
 
 The capture batch alone explains 5-23 % of each cell type’s variation
 (most in OL), the diagnosis alone at most 3 %, the age alone almost
@@ -282,7 +282,7 @@ cowplot::plot_grid(
   ncol = 3)
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-sample-maps-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
 
 In EN-L2-3 the capture batch explains twice as much as the diagnosis
 (adj. R² 0.16 against 0.08). Over all cell types the sequencing batch
@@ -299,7 +299,7 @@ cao$estimateMetadataSeparation(show.warning = FALSE)
 cao$plotMetadataSeparation()
 ```
 
-![](ms_cacoa_files/figure-gfm/metadata-separation-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/metadata-separation-1.png" width="770" />
 
 Only the two batches separate the samples significantly (adj. R² about
 0.18); the stage, the region and the diagnosis follow at 0.04-0.06.
@@ -332,7 +332,7 @@ cao$estimateComposition()
 cao$plotComposition()
 ```
 
-![](ms_cacoa_files/figure-gfm/composition-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/composition-1.png" width="825" />
 
 The composition shows the lesion biology the study reports: the
 excitatory neurons of layers 2-6 (EN-L2-3, EN-L4, EN-L5-6, EN-MIX) and
@@ -350,13 +350,13 @@ possible, and the predicted proportions do not depend on a reference:
 cao$plotContrastTree()
 ```
 
-![](ms_cacoa_files/figure-gfm/contrast-tree-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/contrast-tree-1.png" width="990" />
 
 ``` r
 cao$plotCodaCellTypes(value = "predicted")
 ```
 
-![](ms_cacoa_files/figure-gfm/predicted-proportions-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/predicted-proportions-1.png" width="990" />
 
 The root balance of the tree sets the neurons and the OPCs against the
 other populations (log2 ratio 2.6, 65 % of the shift); below it the
@@ -373,7 +373,7 @@ The samples behind these estimates (women and men as different symbols):
 cao$plotCompositionSamples(n.top = 12, shape.by = "sex")
 ```
 
-![](ms_cacoa_files/figure-gfm/composition-samples-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/composition-samples-1.png" width="990" />
 
 Most samples of each arm carry the changes. One MS sample stands out:
 `4_D9` has no EN-L2-3 or EN-L4 nuclei (open symbols at the pseudocount)
@@ -390,7 +390,7 @@ cao$estimateDensityMap()
 cao$plotDensityMap()
 ```
 
-![](ms_cacoa_files/figure-gfm/density-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/density-1.png" width="990" />
 
 The map agrees with the composition and locates it: the upper-layer
 excitatory neurons lose density (most of EN-L2-3 and EN-L4 is
@@ -419,7 +419,7 @@ gg <- c(list(cao$plotDensityMap(panels = "effect", build.panel = FALSE, cell.gro
 cowplot::plot_grid(plotlist = gg, ncol = 2)
 ```
 
-![](ms_cacoa_files/figure-gfm/astro-tail-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/astro-tail-1.png" width="990" />
 
 The significant tail is where GFAP, CD44 and TNC are expressed most: a
 reactive state that the astrocytes as a whole do not show (the per-type
@@ -443,7 +443,7 @@ cao$estimateExpressionShifts()
 cao$plotExpressionShifts()
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-shifts-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-shifts-1.png" width="825" />
 
 No cell type passes 5 % here: EN-L2-3, OL, the microglia, IN-VIP and
 EN-MIX sit at an adjusted p of 0.051, EN-L5-6, the astrocytes and OPC at
@@ -461,7 +461,7 @@ are named; size: \|z\|, color: log2 fold change):
 cao$plotExpressionShiftGenes(cell.types = c("EN-L2-3", "EN-L4", "IN-VIP", "OL", "Astrocytes", "Microglia"))
 ```
 
-![](ms_cacoa_files/figure-gfm/shift-genes-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/shift-genes-1.png" width="605" />
 
 The heat-shock genes (`HSP90AA1`, `HSPA8`, `HSP90AB3P`) and ribosomal
 genes are up in the neurons and the oligodendrocytes; the astrocytes
@@ -474,7 +474,7 @@ more among themselves:
 cao$plotExpressionShifts(effect = "var")
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-var-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-var-1.png" width="825" />
 
 The MS samples tend to be more heterogeneous, but no dispersion change
 is significant (EN-PYR and OL come closest, 0.09).
@@ -485,7 +485,7 @@ One cell type in detail:
 cao$plotShiftDetail("EN-L2-3")
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-shift-detail-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-shift-detail-1.png" width="990" />
 
 In EN-L2-3 the pairs across the arms are farther apart than the pairs
 within them, but the control arm is itself spread: the control
@@ -503,7 +503,7 @@ cao$estimateShiftMap(keep.genes = TRUE)
 cao$plotShiftMap()
 ```
 
-![](ms_cacoa_files/figure-gfm/shift-map-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/shift-map-1.png" width="990" />
 
 In the map the expression difference is diffuse: almost every region is
 shifted, the microglia, the endothelial cells and parts of the
@@ -520,7 +520,7 @@ cao$estimateMapSummary("cluster.free.expr.shifts")
 cowplot::plot_grid(cao$plotMapSummary("cell.density"), cao$plotMapSummary("cluster.free.expr.shifts"), ncol = 2)
 ```
 
-![](ms_cacoa_files/figure-gfm/map-summary-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/map-summary-1.png" width="990" />
 
 The density summary finds nine types significant: the phagocytes,
 microglia, T, B and endothelial cells up, EN-L2-3, EN-MIX, EN-L5-6 and
@@ -549,7 +549,7 @@ programs <- cao$estimateGenePrograms(source = "shift.map", n.top.genes = 1000)
 cao$plotGeneProgramScores()
 ```
 
-![](ms_cacoa_files/figure-gfm/gene-program-scores-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/gene-program-scores-1.png" width="990" />
 
 Per program, its genes most correlated with the program’s score:
 
@@ -593,7 +593,7 @@ The genes of program 1:
 cao$plotGeneProgramGenes(program.id = 1)
 ```
 
-![](ms_cacoa_files/figure-gfm/gene-program-genes-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/gene-program-genes-1.png" width="990" />
 
 Programs found and described on the same data are descriptive. The
 split-sample test finds programs on one half of the samples and tests
@@ -646,7 +646,7 @@ head(cao$test.results$de[["EN-L2-3"]]$res[, c("Gene", "log2FoldChange", "pvalue"
 cao$plotDECounts()
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-de-counts-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-de-counts-1.png" width="990" />
 
 EN-L2-3 has the most DE genes (about 165 at FDR 5 %), then IN-VIP and
 OL; EN-L4, with the fourth-largest shift and 194 genes changed by the
@@ -657,7 +657,7 @@ the size of the change.
 cao$plotVolcano(cell.types = "EN-L2-3")
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-volcano-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-volcano-1.png" width="660" />
 
 Most of the top genes are lower in MS; among the higher ones `APOD` and
 `PLP1`, an oligodendrocyte transcript whose higher level in MS neuronal
@@ -677,20 +677,20 @@ cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "up", n = 25, clust.meth
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative", "pathway"))
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-gsea-up-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-gsea-up-1.png" width="990" />
 
 ``` r
 cao$plotOntologyHeatmapCollapsed(name = "GSEA", genes = "down", n = 25, clust.method = "ward.D",
                                  exclude.words = c("regulation", "process", "cell", "cellular", "positive", "negative", "pathway"))
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-gsea-down-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-gsea-down-1.png" width="990" />
 
 ``` r
 cao$plotEnrichment(cell.type = "EN-L2-3", name = "GSEA", genes = "up", n = 15)
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-gsea-enl23-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-gsea-enl23-1.png" width="990" />
 
 Up in MS, in nearly every neuronal and glial type: cytoplasmic
 translation and ribosome biogenesis, oxidative phosphorylation and the
@@ -735,11 +735,11 @@ The expression shifts without (left) and with (right) control for the
 sequencing batch:
 
 ``` r
-cowplot::plot_grid(cao$plotExpressionShifts(title = "~ diagnosis"),
-                   cao$plotExpressionShifts(name = "shifts.batch", title = "~ diagnosis + (1 | Seqbatch)"), ncol = 2)
+cao$plotExpressionShifts(name = c("expression.shifts", "shifts.batch"),
+                         title = c("~ diagnosis", "~ diagnosis + (1 | Seqbatch)"))
 ```
 
-![](ms_cacoa_files/figure-gfm/batch-shifts-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/batch-shifts-1.png" width="990" />
 
 With batch control the same magnitudes become significant in 10 of the
 15 types (EN-L2-3, OL, EN-L4, IN-VIP, EN-L5-6, EN-MIX, IN-PV, OPC,
@@ -751,12 +751,11 @@ The composition without batch control, with permutation within batches,
 and with a random intercept per batch:
 
 ``` r
-cowplot::plot_grid(cao$plotComposition(center = "none", title = "~ diagnosis"),
-                   cao$plotComposition(name = "coda.batch", center = "none", title = "~ diagnosis + (1 | Seqbatch)"),
-                   cao$plotComposition(name = "coda.batch.random", center = "none", title = "random intercept per Seqbatch"), ncol = 3)
+cao$plotComposition(name = c("coda", "coda.batch", "coda.batch.random"),
+                    title = c("~ diagnosis", "~ diagnosis + (1 | Seqbatch)", "random intercept per Seqbatch"), center = "none")
 ```
 
-![](ms_cacoa_files/figure-gfm/batch-composition-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/batch-composition-1.png" width="990" />
 
 For the composition it goes the other way: of the 11 cell types
 significant without batch control, none remains with permutation within
@@ -799,7 +798,7 @@ cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "dens
                    ncol = 2)
 ```
 
-![](ms_cacoa_files/figure-gfm/batch-maps-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/batch-maps-1.png" width="990" />
 
 With batch control the density map keeps the loss of the upper-layer
 neurons and the gains of the microglia and the astrocyte tail, with
@@ -817,11 +816,10 @@ largest IN-SST share. The composition with (left) and without it
 cao$excludeSamples("4_D9")
 cao$estimateComposition(name = "coda.no4D9")
 cao$excludeSamples(NULL)
-cowplot::plot_grid(cao$plotComposition(title = "all samples"),
-                   cao$plotComposition(name = "coda.no4D9", title = "without 4_D9"), ncol = 2)
+cao$plotComposition(name = c("coda", "coda.no4D9"), title = c("all samples", "without 4_D9"))
 ```
 
-![](ms_cacoa_files/figure-gfm/composition-no-4D9-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/composition-no-4D9-1.png" width="990" />
 
 Without `4_D9` the neuronal losses become sharper, and IN-SST is
 significant too (adjusted p 0.002): its non-significance above was the
@@ -836,11 +834,11 @@ tests of one model:
 ``` r
 cao$setModel(~ stage, test = c("stage: Acute/Chronic active vs Control", "stage: Chronic inactive vs Control"))
 cao$estimateExpressionShifts(name = "shifts.stage")
-cowplot::plot_grid(cao$plotExpressionShifts(name = "shifts.stage", test = 1, title = "active lesions"),
-                   cao$plotExpressionShifts(name = "shifts.stage", test = 2, title = "chronic inactive lesions"), ncol = 2)
+cao$plotExpressionShifts(name = c("shifts.stage", "shifts.stage"),
+                         test = c(1, 2), title = c("active lesions", "chronic inactive lesions"))
 ```
 
-![](ms_cacoa_files/figure-gfm/stage-shifts-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/stage-shifts-1.png" width="990" />
 
 ``` r
 cao$setModel(~ diagnosis, test = "diagnosis", verbose = FALSE)
@@ -874,7 +872,7 @@ standard errors):
 cao$plotSampleInfluence()
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-influence-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-influence-1.png" width="990" />
 
 Leaving out the control `5546_BA9` raises the shift by about half a
 standard error in nearly every cell type (a control that looks MS-like),
@@ -891,7 +889,7 @@ cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Seqb
                    cao$plotSampleDistances(values = "residual", color.by = "RIN", shape.by = "diagnosis"), ncol = 3)
 ```
 
-![](ms_cacoa_files/figure-gfm/residual-maps-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />
 
 Once the diagnosis is removed, the sequencing batch still explains 16 %
 of the sample distances (p 0.001) and the region 7 % (p 0.018); the RNA
@@ -909,13 +907,13 @@ more heterogeneous condition).
 cao$plotFitDiagnostics("expression.shifts", color.by = "Seqbatch")
 ```
 
-![](ms_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/fit-diagnostics-shifts-1.png" width="990" />
 
 ``` r
 cao$plotFitDiagnostics("composition", color.by = "Seqbatch")
 ```
 
-![](ms_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/fit-diagnostics-composition-1.png" width="990" />
 
 The SEQ5 controls lie off their fitted position in the same direction in
 the neurons, a batch signature, and `5546_BA9` has the largest influence
@@ -938,7 +936,7 @@ sens <- cao$checkSensitivity(covariate.sets = list(current = ~ diagnosis, "plus 
 cao$plotSensitivity()
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-sensitivity-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-sensitivity-1.png" width="990" />
 
 Adjusting for either batch makes the shifts larger, not smaller (EN-L2-3
 from 0.18 to about 0.4, EN-L4 from 0.13 to 0.38, OL from 0.15 to
@@ -964,7 +962,7 @@ csens <- cao$checkSensitivity(analysis = "composition", covariate.sets = list(cu
 cao$plotSensitivity(analysis = "composition")
 ```
 
-![](ms_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png)<!-- -->
+<img src="ms_cacoa_files/figure-gfm/plot-sensitivity-composition-1.png" width="990" />
 
 With the sequencing batch in the model no loading is significant, and
 the immune loadings shrink (phagocytes by 64 %); the region- and

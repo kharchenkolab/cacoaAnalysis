@@ -15,11 +15,12 @@ What this notebook shows beyond the quick start:
 
 
 ```python
+%config InlineBackend.figure_format = "retina"   # twice the pixels, shown at the figure's size: sharp on dense screens
 import anndata
 import pandas as pd
 import matplotlib.pyplot as plt
 from cacoa import tl, pl
-N_CORES, N_PERM = 4, 999
+N_CORES, N_PERM = 16, 999
 ```
 
 ## Initialization
@@ -200,7 +201,7 @@ pl.embeddings(adata, ["cell_type", "condition"], titles=["cell type", "condition
 
 
     
-![png](scc_cacoa_files/output_4_0.png)
+<img src="scc_cacoa_files/output_4_0.png" width="979" />
     
 
 
@@ -215,7 +216,7 @@ pl.design_balance(meta, "condition", covariates=["n.cells", "median.umi"]);
 
 
     
-![png](scc_cacoa_files/output_6_0.png)
+<img src="scc_cacoa_files/output_6_0.png" width="646" />
     
 
 
@@ -231,7 +232,7 @@ pl.covariate_screen(screen);
 
 
     
-![png](scc_cacoa_files/output_8_0.png)
+<img src="scc_cacoa_files/output_8_0.png" width="903" />
     
 
 
@@ -243,7 +244,7 @@ pl.variance_partition(parts);
 
 
     
-![png](scc_cacoa_files/output_9_0.png)
+<img src="scc_cacoa_files/output_9_0.png" width="819" />
     
 
 
@@ -255,7 +256,7 @@ pl.metadata_separation(sep);
 
 
     
-![png](scc_cacoa_files/output_10_0.png)
+<img src="scc_cacoa_files/output_10_0.png" width="469" />
     
 
 
@@ -265,24 +266,13 @@ cell types. On the sample maps the condition separates the arms along the first 
 
 ```python
 D_kc = tl.sample_space(adata, "expression", sample_meta=meta, cell_types="KC_Diff")
-pl.sample_map(D_kc, meta, color_by="patient", shape_by="condition", title="KC_Diff");
-```
-
-
-    
-![png](scc_cacoa_files/output_12_0.png)
-    
-
-
-
-```python
 D = tl.sample_space(adata, "expression", sample_meta=meta)
-pl.sample_map(D, meta, color_by="patient", shape_by="condition", title="all cell types");
+pl.sample_map([D_kc, D], meta, color_by="patient", shape_by="condition", title=["KC_Diff", "all cell types"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_13_0.png)
+<img src="scc_cacoa_files/output_12_0.png" width="979" />
     
 
 
@@ -329,15 +319,12 @@ comp_random = tl.composition(adata, model, n_randomizations=N_PERM, exclude_type
 
 
 ```python
-fig, axs = plt.subplots(1, 3, figsize=(18, 7))
-pl.composition(comp_unpaired, title="unpaired: ~ condition", ax=axs[0], show=False)
-pl.composition(comp, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
-pl.composition(comp_random, title="random intercept per patient", ax=axs[2]);
+pl.composition([comp_unpaired, comp, comp_random], title=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "random intercept per patient"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_18_0.png)
+<img src="scc_cacoa_files/output_17_0.png" width="1025" />
     
 
 
@@ -385,7 +372,7 @@ pl.composition_samples(comp, n_top=8, ncols=4);
 
 
     
-![png](scc_cacoa_files/output_22_0.png)
+<img src="scc_cacoa_files/output_21_0.png" width="975" />
     
 
 
@@ -396,7 +383,7 @@ pl.contrast_tree(comp);
 
 
     
-![png](scc_cacoa_files/output_23_0.png)
+<img src="scc_cacoa_files/output_22_0.png" width="911" />
     
 
 
@@ -407,7 +394,7 @@ pl.predicted_composition(comp);
 
 
     
-![png](scc_cacoa_files/output_24_0.png)
+<img src="scc_cacoa_files/output_23_0.png" width="978" />
     
 
 
@@ -428,20 +415,18 @@ pl.density_map(adata, dm);
 
 
     
-![png](scc_cacoa_files/output_27_0.png)
+<img src="scc_cacoa_files/output_26_0.png" width="979" />
     
 
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
-pl.density_map(adata, dm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
-pl.density_map(adata, dm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);
+pl.density_map(adata, [dm_unpaired, dm], panels="z_adj", titles=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_28_0.png)
+<img src="scc_cacoa_files/output_27_0.png" width="979" />
     
 
 
@@ -468,21 +453,20 @@ pl.expression_shifts(sh, gsd=gs);
 
 
     
-![png](scc_cacoa_files/output_31_0.png)
+<img src="scc_cacoa_files/output_30_0.png" width="899" />
     
 
 
 
 ```python
-fig, axs = plt.subplots(1, 3, figsize=(26, 6.5))
-pl.expression_shifts(alt_sh["unpaired: ~ condition"], gsd=alt_gs["unpaired: ~ condition"], show_genes=False, title="unpaired: ~ condition", ax=axs[0], show=False)
-pl.expression_shifts(sh, gsd=gs, show_genes=False, title="paired: ~ condition + (1 | patient)", ax=axs[1], show=False)
-pl.expression_shifts(alt_sh["patient as a factor"], gsd=alt_gs["patient as a factor"], show_genes=False, title="patient as a factor", ax=axs[2]);
+pl.expression_shifts([alt_sh["unpaired: ~ condition"], sh, alt_sh["patient as a factor"]],
+                     gsd=[alt_gs["unpaired: ~ condition"], gs, alt_gs["patient as a factor"]],
+                     title=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)", "patient as a factor"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_32_0.png)
+<img src="scc_cacoa_files/output_31_0.png" width="1020" />
     
 
 
@@ -499,7 +483,7 @@ pl.shift_genes(gs);
 
 
     
-![png](scc_cacoa_files/output_34_0.png)
+<img src="scc_cacoa_files/output_33_0.png" width="526" />
     
 
 
@@ -510,7 +494,7 @@ pl.expression_shifts(sh, effect="var");
 
 
     
-![png](scc_cacoa_files/output_35_0.png)
+<img src="scc_cacoa_files/output_34_0.png" width="857" />
     
 
 
@@ -521,7 +505,7 @@ pl.shift_detail(sh, "Fibroblast", meta);
 
 
     
-![png](scc_cacoa_files/output_36_0.png)
+<img src="scc_cacoa_files/output_35_0.png" width="980" />
     
 
 
@@ -543,20 +527,18 @@ pl.shift_map(adata, sm);
 
 
     
-![png](scc_cacoa_files/output_39_0.png)
+<img src="scc_cacoa_files/output_38_0.png" width="979" />
     
 
 
 
 ```python
-fig, axs = plt.subplots(1, 2, figsize=(12, 5.5))
-pl.shift_map(adata, sm_unpaired, panels=("z_adj",), ax=axs[0], titles=["unpaired: ~ condition"], show=False)
-pl.shift_map(adata, sm, panels=("z_adj",), group_key=None, ax=axs[1], titles=["paired: ~ condition + (1 | patient)"]);
+pl.shift_map(adata, [sm_unpaired, sm], panels="z_adj", titles=["unpaired: ~ condition", "paired: ~ condition + (1 | patient)"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_40_0.png)
+<img src="scc_cacoa_files/output_39_0.png" width="979" />
     
 
 
@@ -572,7 +554,7 @@ pl.shift_map(adata, sm_h, basis="X_umap_harmony");
 
 
     
-![png](scc_cacoa_files/output_42_0.png)
+<img src="scc_cacoa_files/output_41_0.png" width="979" />
     
 
 
@@ -581,26 +563,12 @@ the Harmony graph.
 
 
 ```python
-pl.map_summary_plot(adata, dm);
-pl.map_summary_plot(adata, sm);
-pl.map_summary_plot(adata, sm_h);
+pl.map_summary_plot(adata, [dm, sm, sm_h], title=["density map", "expression-shift map", "shift map, Harmony graph"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_44_0.png)
-    
-
-
-
-    
-![png](scc_cacoa_files/output_44_1.png)
-    
-
-
-
-    
-![png](scc_cacoa_files/output_44_2.png)
+<img src="scc_cacoa_files/output_43_0.png" width="998" />
     
 
 
@@ -620,7 +588,7 @@ pl.program_scores(adata, programs);
 
 
     
-![png](scc_cacoa_files/output_46_0.png)
+<img src="scc_cacoa_files/output_45_0.png" width="837" />
     
 
 
@@ -848,6 +816,8 @@ split.summary
   </tbody>
 </table>
 </div>
+
+
 
 On the test half, all eight programs are called in 89-100 % of the tested cells (`called`), and the group-level p-value is 0.029
 for each of them.
@@ -1161,7 +1131,7 @@ pl.de_counts(de);
 
 
     
-![png](scc_cacoa_files/output_56_0.png)
+<img src="scc_cacoa_files/output_56_0.png" width="752" />
     
 
 
@@ -1172,7 +1142,7 @@ pl.volcano(de, "Fibroblast");
 
 
     
-![png](scc_cacoa_files/output_57_0.png)
+<img src="scc_cacoa_files/output_57_0.png" width="602" />
     
 
 
@@ -1186,7 +1156,7 @@ pl.enrichment(enr);
 
 
     
-![png](scc_cacoa_files/output_59_0.png)
+<img src="scc_cacoa_files/output_59_0.png" width="1244" />
     
 
 
@@ -1351,7 +1321,7 @@ pl.fit_diagnostics(sh, meta, variable="median.umi");
 
 
     
-![png](scc_cacoa_files/output_63_0.png)
+<img src="scc_cacoa_files/output_63_0.png" width="974" />
     
 
 
@@ -1365,7 +1335,7 @@ pl.fit_diagnostics(comp, meta, variable="median.umi");
 
 
     
-![png](scc_cacoa_files/output_65_0.png)
+<img src="scc_cacoa_files/output_65_0.png" width="974" />
     
 
 
@@ -1374,19 +1344,12 @@ The sample distances left after the condition is removed, colored by the technic
 
 ```python
 D_res = tl.sample_space(adata, "expression", sample_meta=meta, adjust_for=["condition"])
-for col in ["median.umi", "n.cells"]:
-    pl.sample_map(D_res, meta, color_by=col, shape_by="condition", title="residual after the model", adjusted=["condition"])
+pl.sample_map([D_res] * 2, meta, color_by=["median.umi", "n.cells"], shape_by="condition", title="residual after the model", adjusted=["condition"]);
 ```
 
 
     
-![png](scc_cacoa_files/output_67_0.png)
-    
-
-
-
-    
-![png](scc_cacoa_files/output_67_1.png)
+<img src="scc_cacoa_files/output_67_0.png" width="960" />
     
 
 
@@ -1404,7 +1367,7 @@ pl.sensitivity(sens);
 
 
     
-![png](scc_cacoa_files/output_69_0.png)
+<img src="scc_cacoa_files/output_69_0.png" width="990" />
     
 
 
@@ -1417,7 +1380,7 @@ pl.sensitivity(csens);
 
 
     
-![png](scc_cacoa_files/output_70_0.png)
+<img src="scc_cacoa_files/output_70_0.png" width="991" />
     
 
 
