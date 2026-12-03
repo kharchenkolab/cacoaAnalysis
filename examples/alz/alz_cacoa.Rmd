@@ -121,12 +121,10 @@ The condition and the mitochondrial fraction each have a unique share; sex expla
 
 The sample maps place the samples by their expression distances over all cell types and by their composition:
 
-```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
-cowplot::plot_grid(
-  cao$plotSampleDistances(color.by = "condition", shape.by = "batch"),
-  cao$plotSampleDistances(color.by = "median.pct.mt", shape.by = "sex"),
-  cao$plotSampleDistances(space = "composition", color.by = "condition", shape.by = "batch"),
-  ncol = 3)
+```{r plot-sample-maps, fig.width = 9, fig.height = 4.2}
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        color.by = c("condition", "median.pct.mt", "condition"),
+                        shape.by = c("batch", "sex", "batch"))
 ```
 
 The two samples of a batch are neighbors. The batch explains more of the distances than the condition (adjusted R² 0.51 against
@@ -380,7 +378,7 @@ cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "dens
                    cao$plotDensityMap(name = "density.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density: ~ condition + (1 | batch)")),
                    cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "expression shift: ~ condition")),
                    cao$plotShiftMap(name = "shift.map.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift: ~ condition + (1 | batch)")),
-                   ncol = 2)
+                   ncol = 2, align = "hv", axis = "tblr")
 ```
 
 With six batches, three per condition, there are only 20 permutations, and each gives the same statistic as its mirror image
@@ -389,9 +387,8 @@ The loadings and shifts are unchanged, but after correction across cell types no
 
 Is controlling for the batch warranted? The residual sample map shows whether the batch explains the variation between samples not accounted for by the condition:
 
-```{r batch-residuals, fig.width = 9, fig.height = 3.4}
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "batch", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "median.pct.mt", shape.by = "condition"), ncol = 2)
+```{r batch-residuals, fig.width = 9, fig.height = 4.2}
+cao$plotSampleDistances(values = "residual", color.by = c("batch", "median.pct.mt"), shape.by = "condition")
 ```
 
 It is: the batch explains 32 % of the residual variation (p 0.003), and the two samples of `AD1_AD2` and of `AD3_AD4` overlap.

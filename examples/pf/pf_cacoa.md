@@ -224,11 +224,10 @@ The sample maps (MDS of the sample distances) for one cell type, all
 cell types together, and the composition:
 
 ``` r
-cowplot::plot_grid(
-  cao$plotSampleDistances(cell.type = "Transitional AT2", color.by = "Processing_site", shape.by = "Diagnosis"),
-  cao$plotSampleDistances(color.by = "Diagnosis", shape.by = "Processing_site"),
-  cao$plotSampleDistances(space = "composition", color.by = "Diagnosis", shape.by = "Processing_site"),
-  ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("Transitional AT2", NA, NA),
+                        color.by = c("Processing_site", "Diagnosis", "Diagnosis"),
+                        shape.by = c("Diagnosis", "Processing_site", "Processing_site"))
 ```
 
 <img src="pf_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
@@ -409,7 +408,7 @@ cao.h$estimateDensityMap(formula = ~ Diagnosis + Processing_site, name = "densit
 cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "Conos graph, ~ Diagnosis")),
                    cao.h$plotDensityMap(panels = "z.adj", titles = c(z.adj = "Harmony graph, ~ Diagnosis")),
                    cao.h$plotDensityMap(name = "density.site", panels = "z.adj", cell.groups = NULL,
-                                        titles = c(z.adj = "Harmony graph, ~ Diagnosis + Processing_site")), ncol = 3)
+                                        titles = c(z.adj = "Harmony graph, ~ Diagnosis + Processing_site")), ncol = 3, align = "hv", axis = "tblr")
 ```
 
 <img src="pf_cacoa_files/figure-gfm/plot-density-harmony-1.png" width="990" />
@@ -500,7 +499,7 @@ cao$plotShiftMap()
 ``` r
 cowplot::plot_grid(cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "~ Diagnosis")),
                    cao$plotShiftMap(name = "shift.map.site", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "~ Diagnosis + Processing_site")),
-                   ncol = 2)
+                   ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="pf_cacoa_files/figure-gfm/plot-shift-map-site-1.png" width="990" />
@@ -722,9 +721,7 @@ The sample distances left after the diagnosis is removed, colored by
 covariates not included in the model:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Processing_site", shape.by = "Diagnosis"),
-                   cao$plotSampleDistances(values = "residual", color.by = "Tobacco", shape.by = "Diagnosis"),
-                   cao$plotSampleDistances(values = "residual", color.by = "Age", shape.by = "Diagnosis"), ncol = 3)
+cao$plotSampleDistances(values = "residual", color.by = c("Processing_site", "Tobacco", "Age"), shape.by = "Diagnosis")
 ```
 
 <img src="pf_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />

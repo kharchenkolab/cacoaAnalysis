@@ -182,10 +182,10 @@ The sample maps: the lungs placed by the distances between their AT2
 profiles, all cell types together, and the composition.
 
 ``` r
-cowplot::plot_grid(
-  cao$plotSampleDistances(cell.type = "AT2", color.by = "cohort", shape.by = "condition"),
-  cao$plotSampleDistances(color.by = "age", shape.by = "condition"),
-  cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("AT2", NA, NA),
+                        color.by = c("cohort", "age", "cohort"),
+                        shape.by = "condition")
 ```
 
 <img src="natri_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
@@ -515,7 +515,7 @@ The cluster-free maps (adjusted z-scores) without (left) and with
 cowplot::plot_grid(cao$plotDensityMap(name = "density.all.plain", panels = "z.adj", titles = c(z.adj = "density, unadjusted for age")),
                    cao$plotDensityMap(name = "density.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density, adjusted for age")),
                    cao$plotShiftMap(name = "map.all.plain", panels = "z.adj", titles = c(z.adj = "expression shift, unadjusted for age")),
-                   cao$plotShiftMap(name = "map.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift, adjusted for age")), ncol = 2)
+                   cao$plotShiftMap(name = "map.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift, adjusted for age")), ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="natri_cacoa_files/figure-gfm/age-maps-1.png" width="990" />
@@ -713,9 +713,7 @@ The sample distances that remain after the fixed part of the model
 model:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "cohort", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "smoking", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "age", shape.by = "condition"), ncol = 3)
+cao$plotSampleDistances(values = "residual", color.by = c("cohort", "smoking", "age"), shape.by = "condition")
 ```
 
 <img src="natri_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />

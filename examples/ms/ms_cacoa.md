@@ -275,11 +275,10 @@ The sample maps place the samples by their expression distances (one
 cell type, then all together) and by their composition:
 
 ``` r
-cowplot::plot_grid(
-  cao$plotSampleDistances(cell.type = "EN-L2-3", color.by = "Capbatch", shape.by = "diagnosis"),
-  cao$plotSampleDistances(color.by = "diagnosis", shape.by = "Seqbatch"),
-  cao$plotSampleDistances(space = "composition", color.by = "diagnosis", shape.by = "Seqbatch"),
-  ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("EN-L2-3", NA, NA),
+                        color.by = c("Capbatch", "diagnosis", "diagnosis"),
+                        shape.by = c("diagnosis", "Seqbatch", "Seqbatch"))
 ```
 
 <img src="ms_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
@@ -795,7 +794,7 @@ cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "dens
                    cao$plotDensityMap(name = "density.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density: ~ diagnosis + (1 | Seqbatch)")),
                    cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "expression shift: ~ diagnosis")),
                    cao$plotShiftMap(name = "shift.map.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift: ~ diagnosis + (1 | Seqbatch)")),
-                   ncol = 2)
+                   ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="ms_cacoa_files/figure-gfm/batch-maps-1.png" width="990" />
@@ -884,9 +883,7 @@ The sample distances that remain after the diagnosis is accounted for,
 colored by covariates not in the model:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "Seqbatch", shape.by = "diagnosis"),
-                   cao$plotSampleDistances(values = "residual", color.by = "region", shape.by = "diagnosis"),
-                   cao$plotSampleDistances(values = "residual", color.by = "RIN", shape.by = "diagnosis"), ncol = 3)
+cao$plotSampleDistances(values = "residual", color.by = c("Seqbatch", "region", "RIN"), shape.by = "diagnosis")
 ```
 
 <img src="ms_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />

@@ -189,11 +189,9 @@ The sample maps place the samples by their expression distances over all
 cell types and by their composition:
 
 ``` r
-cowplot::plot_grid(
-  cao$plotSampleDistances(color.by = "condition", shape.by = "batch"),
-  cao$plotSampleDistances(color.by = "median.pct.mt", shape.by = "sex"),
-  cao$plotSampleDistances(space = "composition", color.by = "condition", shape.by = "batch"),
-  ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        color.by = c("condition", "median.pct.mt", "condition"),
+                        shape.by = c("batch", "sex", "batch"))
 ```
 
 <img src="alz_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
@@ -591,7 +589,7 @@ cowplot::plot_grid(cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "dens
                    cao$plotDensityMap(name = "density.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density: ~ condition + (1 | batch)")),
                    cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "expression shift: ~ condition")),
                    cao$plotShiftMap(name = "shift.map.batch", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift: ~ condition + (1 | batch)")),
-                   ncol = 2)
+                   ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="alz_cacoa_files/figure-gfm/batch-compare-maps-1.png" width="990" />
@@ -608,8 +606,7 @@ whether the batch explains the variation between samples not accounted
 for by the condition:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "batch", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "median.pct.mt", shape.by = "condition"), ncol = 2)
+cao$plotSampleDistances(values = "residual", color.by = c("batch", "median.pct.mt"), shape.by = "condition")
 ```
 
 <img src="alz_cacoa_files/figure-gfm/batch-residuals-1.png" width="990" />

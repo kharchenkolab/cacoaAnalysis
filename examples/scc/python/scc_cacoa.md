@@ -20,7 +20,7 @@ import anndata
 import pandas as pd
 import matplotlib.pyplot as plt
 from cacoa import tl, pl
-N_CORES, N_PERM = 16, 999
+N_CORES, N_PERM = 4, 999
 ```
 
 ## Initialization

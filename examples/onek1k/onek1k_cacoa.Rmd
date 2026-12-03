@@ -116,21 +116,20 @@ cao$plotVariancePartition(c("age", "sex", "median.umi"))
 The sample maps place the donors by the distances between their profiles: of the naive CD8 T cells, of all cell types together,
 and of the composition.
 
-```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
-cowplot::plot_grid(
-  cao$plotSampleDistances(cell.type = "CD8 Naive", color.by = "age", shape.by = "sex"),
-  cao$plotSampleDistances(color.by = "age", shape.by = "sex"),
-  cao$plotSampleDistances(space = "composition", color.by = "age", shape.by = "sex"), ncol = 3)
+```{r plot-sample-maps, fig.width = 9, fig.height = 4.2}
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("CD8 Naive", NA, NA),
+                        color.by = "age",
+                        shape.by = "sex")
 ```
 
 On the expression map (middle) the donors fall into two groups, which neither age nor sex explains. Colored by the sequencing
 depth and by the pool:
 
-```{r plot-sample-maps-depth, fig.width = 9, fig.height = 3.4}
-cowplot::plot_grid(
-  cao$plotSampleDistances(color.by = "median.umi", shape.by = "sex"),
-  cao$plotSampleDistances(color.by = "pool.number", shape.by = "sex"),
-  cao$plotSampleDistances(space = "composition", color.by = "median.umi", shape.by = "sex"), ncol = 3)
+```{r plot-sample-maps-depth, fig.width = 9, fig.height = 4.2}
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        color.by = c("median.umi", "pool.number", "median.umi"),
+                        shape.by = "sex")
 ```
 
 The two groups are the processing pools. Donors of the earlier pools (median pool 18) were sequenced deeper, about 3,900 UMIs
@@ -385,10 +384,11 @@ types (named), but none changes a loading by a standard error.
 
 The donor distances left once age and sex are removed, colored by variables not included in the model:
 
-```{r residual-maps, fig.width = 9, fig.height = 3.4}
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "sex"),
-                   cao$plotSampleDistances(values = "residual", color.by = "pool.number", shape.by = "sex"),
-                   cao$plotSampleDistances(space = "composition", values = "residual", color.by = "median.umi", shape.by = "sex"), ncol = 3)
+```{r residual-maps, fig.width = 9, fig.height = 4.2}
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        values = "residual",
+                        color.by = c("median.umi", "pool.number", "median.umi"),
+                        shape.by = "sex")
 ```
 
 The pools, through sequencing depth, remain the main structure of the expression residuals: the grouping term guards the test

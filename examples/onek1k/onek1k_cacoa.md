@@ -183,10 +183,10 @@ profiles: of the naive CD8 T cells, of all cell types together, and of
 the composition.
 
 ``` r
-cowplot::plot_grid(
-  cao$plotSampleDistances(cell.type = "CD8 Naive", color.by = "age", shape.by = "sex"),
-  cao$plotSampleDistances(color.by = "age", shape.by = "sex"),
-  cao$plotSampleDistances(space = "composition", color.by = "age", shape.by = "sex"), ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("CD8 Naive", NA, NA),
+                        color.by = "age",
+                        shape.by = "sex")
 ```
 
 <img src="onek1k_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
@@ -196,10 +196,9 @@ neither age nor sex explains. Colored by the sequencing depth and by the
 pool:
 
 ``` r
-cowplot::plot_grid(
-  cao$plotSampleDistances(color.by = "median.umi", shape.by = "sex"),
-  cao$plotSampleDistances(color.by = "pool.number", shape.by = "sex"),
-  cao$plotSampleDistances(space = "composition", color.by = "median.umi", shape.by = "sex"), ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        color.by = c("median.umi", "pool.number", "median.umi"),
+                        shape.by = "sex")
 ```
 
 <img src="onek1k_cacoa_files/figure-gfm/plot-sample-maps-depth-1.png" width="990" />
@@ -565,9 +564,10 @@ The donor distances left once age and sex are removed, colored by
 variables not included in the model:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "sex"),
-                   cao$plotSampleDistances(values = "residual", color.by = "pool.number", shape.by = "sex"),
-                   cao$plotSampleDistances(space = "composition", values = "residual", color.by = "median.umi", shape.by = "sex"), ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        values = "residual",
+                        color.by = c("median.umi", "pool.number", "median.umi"),
+                        shape.by = "sex")
 ```
 
 <img src="onek1k_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />

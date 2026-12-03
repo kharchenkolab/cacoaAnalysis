@@ -157,9 +157,10 @@ The sample maps place the donors by the distances of their profiles
 shape the condition:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(cell.type = "cM", color.by = "cohort", shape.by = "condition"),
-                   cao$plotSampleDistances(color.by = "cohort", shape.by = "condition"),
-                   cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("cM", NA, NA),
+                        color.by = "cohort",
+                        shape.by = "condition")
 ```
 
 <img src="sle_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
@@ -256,7 +257,7 @@ called at FDR 10 %):
 cao$estimateDensityMap()
 cao$estimateDensityMap(formula = ~ condition, test = "condition", name = "cell.density.plain")
 cowplot::plot_grid(cao$plotDensityMap(name = "cell.density.plain", panels = "z.adj", titles = c(z.adj = "unadjusted: ~ condition")),
-                   cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2)
+                   cao$plotDensityMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="sle_cacoa_files/figure-gfm/density-1.png" width="990" />
@@ -340,7 +341,7 @@ The expression-shift map under both models (adjusted z-scores):
 cao$estimateShiftMap()
 cao$estimateShiftMap(formula = ~ condition, test = "condition", name = "shift.map.plain")
 cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.plain", panels = "z.adj", titles = c(z.adj = "unadjusted: ~ condition")),
-                   cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2)
+                   cao$plotShiftMap(panels = "z.adj", titles = c(z.adj = "adjusted: ~ condition + age + ethnicity + (1 | cohort)"), cell.groups = NULL), ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="sle_cacoa_files/figure-gfm/shift-map-1.png" width="990" />
@@ -538,8 +539,7 @@ attainable p-value is 0.2. Nothing can be tested, and the report says so
 before any analysis is run.
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(color.by = "cohort", shape.by = "disease_state"),
-                   cao$plotSampleDistances(cell.type = "cM", color.by = "cohort", shape.by = "disease_state"), ncol = 2)
+cao$plotSampleDistances(cell.type = c(NA, "cM"), color.by = "cohort", shape.by = "disease_state")
 ```
 
 <img src="sle_cacoa_files/figure-gfm/flare-sample-maps-1.png" width="990" />
@@ -654,9 +654,7 @@ The donor distances left after the model’s fixed part (condition, age,
 ancestry) is removed, colored by variables not included in the model:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "cohort", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "sex", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "disease_state", shape.by = "condition"), ncol = 3)
+cao$plotSampleDistances(values = "residual", color.by = c("cohort", "sex", "disease_state"), shape.by = "condition")
 ```
 
 <img src="sle_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />

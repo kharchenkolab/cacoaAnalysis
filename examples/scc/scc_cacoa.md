@@ -151,9 +151,10 @@ distances, and the patient differences show only within each arm. On the
 sample maps the condition separates the arms along the first axis:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(cell.type = "KC_Diff", color.by = "patient", shape.by = "condition"),
-                   cao$plotSampleDistances(color.by = "patient", shape.by = "condition"),
-                   cao$plotSampleDistances(space = "composition", color.by = "patient", shape.by = "condition"), ncol = 3)
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("KC_Diff", NA, NA),
+                        color.by = "patient",
+                        shape.by = "condition")
 ```
 
 <img src="scc_cacoa_files/figure-gfm/plot-sample-maps-1.png" width="990" />
@@ -271,7 +272,7 @@ cao$plotDensityMap()
 
 ``` r
 cowplot::plot_grid(cao$plotDensityMap(name = "density.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
-                   cao$plotDensityMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
+                   cao$plotDensityMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="scc_cacoa_files/figure-gfm/plot-density-pairing-1.png" width="990" />
@@ -358,7 +359,7 @@ cao$plotShiftMap()
 
 ``` r
 cowplot::plot_grid(cao$plotShiftMap(name = "shift.map.unpaired", panels = "z.adj", titles = c(z.adj = "unpaired: ~ condition")),
-                   cao$plotShiftMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2)
+                   cao$plotShiftMap(panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "paired: ~ condition + (1 | patient)")), ncol = 2, align = "hv", axis = "tblr")
 ```
 
 <img src="scc_cacoa_files/figure-gfm/plot-shift-map-pairing-1.png" width="990" />
@@ -610,8 +611,7 @@ The sample distances left after the condition is removed, colored by the
 technical summaries:
 
 ``` r
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "median.umi", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "n.cells", shape.by = "condition"), ncol = 2)
+cao$plotSampleDistances(values = "residual", color.by = c("median.umi", "n.cells"), shape.by = "condition")
 ```
 
 <img src="scc_cacoa_files/figure-gfm/residual-maps-1.png" width="990" />

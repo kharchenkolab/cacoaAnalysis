@@ -19,7 +19,7 @@ What this notebook shows beyond the quick start:
 import anndata
 import pandas as pd
 from cacoa import tl, pl
-N_CORES, N_PERM = 6, 999
+N_CORES, N_PERM = 4, 999
 ```
 
 ## Initialization

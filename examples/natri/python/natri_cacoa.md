@@ -1072,7 +1072,7 @@ pd.DataFrame({"composition": (P < 0.05).sum(), "expression shifts": (Q < 0.05).s
       <td>20</td>
       <td>16</td>
       <td>16</td>
-      <td>15</td>
+      <td>16</td>
     </tr>
   </tbody>
 </table>

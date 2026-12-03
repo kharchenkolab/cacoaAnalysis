@@ -120,11 +120,11 @@ cells and macrophages.
 
 The sample maps: the lungs placed by the distances between their AT2 profiles, all cell types together, and the composition.
 
-```{r plot-sample-maps, fig.width = 9, fig.height = 3.4}
-cowplot::plot_grid(
-  cao$plotSampleDistances(cell.type = "AT2", color.by = "cohort", shape.by = "condition"),
-  cao$plotSampleDistances(color.by = "age", shape.by = "condition"),
-  cao$plotSampleDistances(space = "composition", color.by = "cohort", shape.by = "condition"), ncol = 3)
+```{r plot-sample-maps, fig.width = 9, fig.height = 4.2}
+cao$plotSampleDistances(space = c("expression", "expression", "composition"),
+                        cell.type = c("AT2", NA, NA),
+                        color.by = c("cohort", "age", "cohort"),
+                        shape.by = "condition")
 ```
 
 The AT2 profiles separate the lungs by both condition and center; over all cell types, condition and age order the lungs along
@@ -348,7 +348,7 @@ shifts (bottom):
 cowplot::plot_grid(cao$plotDensityMap(name = "density.all.plain", panels = "z.adj", titles = c(z.adj = "density, unadjusted for age")),
                    cao$plotDensityMap(name = "density.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "density, adjusted for age")),
                    cao$plotShiftMap(name = "map.all.plain", panels = "z.adj", titles = c(z.adj = "expression shift, unadjusted for age")),
-                   cao$plotShiftMap(name = "map.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift, adjusted for age")), ncol = 2)
+                   cao$plotShiftMap(name = "map.all.age", panels = "z.adj", cell.groups = NULL, titles = c(z.adj = "expression shift, adjusted for age")), ncol = 2, align = "hv", axis = "tblr")
 ```
 
 Adjusting for age leaves the strongest changes (AT1, AT2, basal and `KRT5-KRT17+` cells, the arterioles) at about the same size
@@ -469,10 +469,8 @@ standard error: the composition result does not rest on single lungs.
 The sample distances that remain after the fixed part of the model (condition and sex) is accounted for, colored by covariates
 not in the model:
 
-```{r residual-maps, fig.width = 9, fig.height = 3.4}
-cowplot::plot_grid(cao$plotSampleDistances(values = "residual", color.by = "cohort", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "smoking", shape.by = "condition"),
-                   cao$plotSampleDistances(values = "residual", color.by = "age", shape.by = "condition"), ncol = 3)
+```{r residual-maps, fig.width = 9, fig.height = 4.2}
+cao$plotSampleDistances(values = "residual", color.by = c("cohort", "smoking", "age"), shape.by = "condition")
 ```
 
 The center still structures the residuals: as a grouping term it is not fitted, but the permutations stay within centers, so its
